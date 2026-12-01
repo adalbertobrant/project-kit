@@ -102,6 +102,8 @@ has "$(cat docs/dashboard/config.toml)" 'repo = "ana/acme"'   # the origin remot
     && [ -f .github/copilot-instructions.md ] || fail 'the files of the other agents'
 has "$(cat .github/CODEOWNERS)" '/.github/ @ana'                # the review guarded by the owner
 has "$(cat .github/CODEOWNERS)" '/scripts/review-report.py @ana'
+has "$(cat .github/CODEOWNERS)" '/docs/review.md @ana'                 # what the review follows
+has "$(cat .github/CODEOWNERS)" '/.claude/skills/ponytail-review/ @ana'
 has "$(python3 scripts/status.py)" 'the project has no goals, inventory or roadmap yet'
 scripts/check-all.sh >"$WORK/check.log" 2>&1 || { cat "$WORK/check.log"; fail 'check-all.sh on a new project'; }
 tail -n 1 "$WORK/check.log"
@@ -170,6 +172,82 @@ must_fail 'a TODO left after its row closed' 'TODO(B-001) cites a row that is do
 cp "$WORK/deferred.tsv" docs/backlog/deferred.tsv
 git rm -qf notes.py
 python3 scripts/check-backlog.py >/dev/null
+
+step 'Deliberate shortcuts: a trigger is required, and the ledger counts them'
+echo 'rows = []  # shortcut: kept in memory, move to SQLite past 10,000 rows' >fast.py && git add fast.py
+python3 scripts/check-backlog.py >/dev/null
+has "$(python3 scripts/ponytail.py debt)" '1 shortcuts, 0 with no trigger.'
+has "$(python3 scripts/status.py)" '1 deliberate shortcuts in the code'
+echo 'cache = {}  # shortcut: never expires' >>fast.py
+must_fail 'a shortcut without a trigger' 'shortcut names no trigger' python3 scripts/check-backlog.py
+sed -i '$d' fast.py && echo 'cap = 10000  # shortcut: capped at 10,000 rows' >>fast.py
+must_fail 'a shortcut whose only comma is in a number' 'shortcut names no trigger' python3 scripts/check-backlog.py
+git rm -qf fast.py
+
+step 'Subagents get the rules, and each session is recorded for the dashboard'
+python3 - <<'PY'
+import json, subprocess
+out = json.loads(subprocess.run(['python3', 'scripts/ponytail.py', 'context', 'SubagentStart'],
+                                capture_output=True, text=True, check=True).stdout)
+ctx = out['hookSpecificOutput']['additionalContext']
+assert out['hookSpecificOutput']['hookEventName'] == 'SubagentStart' and 'Never cut' in ctx, ctx[:200]
+assert 'ponytail begin' not in ctx
+PY
+mkdir -p "$WORK/fx" src && printf 'def add_all(xs):\n    return sum(xs)\n' >src/util.py && git add src/util.py
+python3 - "$WORK/fx" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+use = {'input_tokens': 1000, 'output_tokens': 200, 'cache_read_input_tokens': 5000}
+claude = [
+    {'type': 'user', 'timestamp': '2026-11-16T10:00:00Z', 'message': {'content': 'add a total'}},
+    {'type': 'assistant', 'timestamp': '2026-11-16T10:00:20Z', 'message': {'id': 'm1', 'model': 'claude-opus-5-5', 'usage': use,
+     'content': [{'type': 'tool_use', 'id': 't1', 'name': 'Write', 'input': {'file_path': os.path.abspath('src/calc.py'),
+                  'content': 'def total(xs):\n    return add_all(xs)\n'}}]}},
+    {'type': 'user', 'timestamp': '2026-11-16T10:00:25Z', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': 't1', 'content': 'ok'}]}},
+    {'type': 'assistant', 'timestamp': '2026-11-16T10:01:00Z', 'message': {'id': 'm2', 'model': 'claude-opus-5-5', 'usage': use,
+     'content': [{'type': 'tool_use', 'id': 't2', 'name': 'Bash', 'input': {'command': 'python3 -m pytest -q'}}]}},
+    {'type': 'user', 'timestamp': '2026-11-16T10:01:10Z', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': 't2', 'content': '3 passed in 0.1s'}]}},
+]
+codex = [
+    {'timestamp': '2026-11-16T11:00:00Z', 'type': 'turn_context', 'payload': {'model': 'gpt-5.5-codex'}},
+    {'timestamp': '2026-11-16T11:00:01Z', 'type': 'event_msg', 'payload': {'type': 'user_message', 'message': 'x'}},
+    {'timestamp': '2026-11-16T11:00:30Z', 'type': 'response_item', 'payload': {'type': 'function_call', 'name': 'shell', 'call_id': 'c1',
+     'arguments': json.dumps({'command': ['bash', '-lc', 'pytest']})}},
+    {'timestamp': '2026-11-16T11:00:50Z', 'type': 'response_item', 'payload': {'type': 'function_call_output', 'call_id': 'c1',
+     'output': json.dumps({'output': '1 failed, 2 passed', 'metadata': {'exit_code': 1}})}},
+    {'timestamp': '2026-11-16T11:00:51Z', 'type': 'event_msg', 'payload': {'type': 'token_count',
+     'info': {'total_token_usage': {'input_tokens': 9000, 'output_tokens': 700, 'total_tokens': 9700}}}},
+]
+for name, recs in (('claude', claude), ('codex', codex)):
+    with open(f'{d}/{name}.jsonl', 'w') as f:
+        f.write('\n'.join(json.dumps(r) for r in recs) + '\n')
+PY
+echo "{\"session_id\": \"abc-123\", \"transcript_path\": \"$WORK/fx/claude.jsonl\"}" | python3 scripts/sessions.py record
+echo "{\"session_id\": \"abc-123\", \"transcript_path\": \"$WORK/fx/claude.jsonl\"}" | python3 scripts/sessions.py record
+echo "{\"session_id\": \"cx-9\", \"transcript_path\": \"$WORK/fx/codex.jsonl\"}" | python3 scripts/sessions.py record
+echo '{"transcript_path": "/nowhere.jsonl"}' | python3 scripts/sessions.py record     # never fails
+echo 'not json' | python3 scripts/sessions.py record
+python3 - <<'PY'
+import csv
+rows = list(csv.DictReader([l for l in open('docs/dashboard/sessions.tsv') if not l.startswith('#')], delimiter='\t'))
+assert len(rows) == 2, rows                       # one row per session, replaced on every turn
+c, x = rows
+assert (c['agent'], c['turns'], c['tests'], c['reused'], c['new']) == ('claude', '1', 'pass 3', '1', '1'), c
+assert c['tokens'] == '12400' and c['cost_usd'] != '-', c
+assert (x['agent'], x['tokens'], x['tests'], x['cost_usd']) == ('codex', '9700', 'fail 1', '-'), x
+assert 'add a total' not in open('docs/dashboard/sessions.tsv').read()   # no prompt text is kept
+PY
+printf '<<<<<<< HEAD\nnot-a-date\tclaude\tx\n' >>docs/dashboard/sessions.tsv   # a merge gone wrong
+python3 scripts/dashboard.py --no-prs --date 2026-11-20 --out "$WORK/site/index.html" >/dev/null
+page=$(cat "$WORK/site/index.html")
+has "$page" 'Como o agente trabalhou'
+has "$page" '3 passaram'
+has "$page" 'id="dk-theme"'
+has "$page" 'localStorage'
+has "$page" 'github.com/DietrichGebert/ponytail'
+! grep -q 'Valor equivalente' <<<"$page" || fail 'the API value shows although show_cost is off'
+[ "$(grep -o 'ponytail' <<<"$page" | wc -l)" -le 2 ] || fail 'the dashboard names ponytail outside its footer'
+git rm -qf src/util.py && git checkout -q docs/dashboard/sessions.tsv
 
 step 'Decisions assumed and lessons without a guard reach the owner and the agent'
 sed -i 's/^| D-003 | \(.*\) | Current |$/| D-003 | \1 | Current (assumed, not contested) |/' docs/decisions.md

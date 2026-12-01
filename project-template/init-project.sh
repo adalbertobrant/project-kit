@@ -131,7 +131,15 @@ link_skills() {  # link_skills DIR
 if ! want claude; then
     rm -f CLAUDE.md
 fi
-want codex && link_skills .agents/skills          # Codex reads AGENTS.md itself
+if want codex; then
+    link_skills .agents/skills                    # Codex reads AGENTS.md itself
+    # Records each session for the dashboard, as the Stop hook of Claude Code does.
+    mkdir -p .codex
+    printf '%s\n' '{' '  "hooks": {' '    "Stop": [' \
+        '      { "hooks": [ { "type": "command", "timeout": 60,' \
+        '          "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/sessions.py\" record 2>/dev/null || true" } ] }' \
+        '    ]' '  }' '}' > .codex/hooks.json
+fi
 want pi && link_skills .pi/skills                 # Pi reads AGENTS.md itself
 if want gemini; then
     mkdir -p .gemini
@@ -157,7 +165,9 @@ if [ -n "$REPO" ]; then
         '# Changes to the workflows and to the automatic review need the review of the' \
         '# owner, once "Require review from Code Owners" is on for main (docs/kit.md).' \
         "/.github/ @${REPO%%/*}" \
-        "/scripts/review-report.py @${REPO%%/*}" >.github/CODEOWNERS
+        "/scripts/review-report.py @${REPO%%/*}" \
+        "/.claude/skills/ponytail-review/ @${REPO%%/*}" \
+        "/docs/review.md @${REPO%%/*}" >.github/CODEOWNERS
 else
     echo 'No GitHub repository given: write .github/CODEOWNERS when there is one (docs/kit.md).'
 fi
