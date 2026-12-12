@@ -62,19 +62,29 @@ Seja qual for o caminho, três coisas não mudam:
   do Claude (`claude setup-token`). Sem o token, o GitHub pula a revisão
   com um aviso e a verificação passa; a revisão que o agente faz antes de
   cada pull request, e a trava que espera por ela, continuam valendo.
-- **A revisão cruzada usa os planos do próprio Claude e do Codex.**
+- A revisão cruzada usa os planos do próprio Claude e do Codex.
   Quando o agente roda em outro fornecedor, a revisão cruzada pede a
   segunda opinião ao Claude (no seu plano do Claude) ou ao Codex (no seu
   plano do ChatGPT), nunca ao fornecedor para o qual o agente aponta, e
   deixa as chaves desse fornecedor fora do ambiente de quem revisa.
-- **Cada fornecedor vê o código em que trabalha.** Um modelo no seu
+- Cada fornecedor vê o código em que trabalha. Um modelo no seu
   computador é o único caminho em que o código não sai dele.
 
 ## O que cada caso deixa de fora
 
+O que impede uma mudança com verificações vermelhas de chegar à main não
+depende do agente. Depende de onde o projeto mora, como diz a tabela
+"Guarantees" do `docs/kit.md` do modelo. No GitHub com verificações
+obrigatórias, o servidor recusa o merge, faça o agente o que fizer. Num
+repositório privado do GitHub Free, nada no servidor impede, e sobram a
+trava do agente e o relatório de estado. Sem remoto no GitHub, o hook
+`pre-push` roda as verificações e recusa o push. O agente muda o que
+acontece antes disso, na sessão:
+
 | | Claude Code, plano do Claude | Claude Code, outro fornecedor | Claude Code, modelo local | Pi | OpenCode |
 | --- | --- | --- | --- | --- | --- |
 | Regras (`AGENTS.md`) e skills | Sim | Sim | Sim | Sim | Sim |
+| As garantias de onde o projeto mora (o CI, as regras da main, o hook `pre-push`) | Sim | Sim | Sim | Sim | Sim |
 | Estado no início da sessão | Sim | Sim | Sim | Sim, depois que você confia no projeto | Sim, por um hook experimental do OpenCode |
 | Trava: nenhum pull request sem revisão de código | Sim | Sim | Sim | Sim, depois que você confia no projeto | Sim |
 | Registro de cada sessão no painel | Sim | Sim | Sim | Não | Não |
@@ -209,7 +219,7 @@ O que fica de fora:
   regras, uma skill e os arquivos de uma tarefa ocupam boa parte disso. O
   Ollama pode dar menos se você não definir; o `ollama ps` mostra, na
   coluna CONTEXT.
-- **O hardware dita o ritmo.** Um modelo pequeno o bastante para um
+- O hardware dita o ritmo. Um modelo pequeno o bastante para um
   notebook é lento em tarefas longas e mais fraco em procedimentos de
   vários passos; o kit funciona melhor com o maior modelo que o seu
   computador aguenta.
@@ -265,7 +275,7 @@ O kit dá ao OpenCode:
   projeto em cada sessão e recusa um pull request cuja mudança não tem
   revisão de código registrada. O estado usa um hook que o OpenCode marca
   como experimental; se uma versão o tirar, o agente roda
-  `python3 scripts/status.py` pela regra 1 do `AGENTS.md`, como todo
+  `python3 scripts/status.py` pela regra 4 do `AGENTS.md`, como todo
   agente sem hooks.
 - O hook `pre-push` do git.
 

@@ -30,7 +30,7 @@ In the terms used for agents, the kit is a harness, and much of it
 grounds the agent in the project's own records
 ([Harness and grounding](#harness-and-grounding)).
 
-It works with Claude Code, Codex CLI, Gemini CLI, GitHub Copilot, Cursor,
+It works with Claude Code, Codex CLI, Antigravity, GitHub Copilot, Cursor,
 Pi, OpenCode and any other agent that reads `AGENTS.md`, on your computer
 or in the cloud, and with Claude Projects and the Claude and ChatGPT
 desktop apps. It also runs on other models: OpenRouter, DeepSeek, GLM,
@@ -39,7 +39,7 @@ Kimi, MiniMax, or a model on your own computer
 [manual](https://brahm.github.io/project-kit/en/manual/), with the commands to copy and a
 picture of every screen, is on the website.
 
-> **Working as a team?** [Project Kit Co-op](https://github.com/brahm/project-kit-co-op)
+> Working as a team? [Project Kit Co-op](https://github.com/brahm/project-kit-co-op)
 > is this kit for several people, machines and coding agents sharing
 > one repository. It keeps everything the kit does for one maker and
 > adds what a team needs to split the work. Its site is
@@ -58,13 +58,13 @@ picture of every screen, is on the website.
 
 Alone with an agent, a lot gets lost:
 
-1. **Decisions vanish.** The agent picks what you did not say, and nobody
+1. Decisions vanish. The agent picks what you did not say, and nobody
    writes it down.
-2. **Loose ends are forgotten.** What was left for later disappears
+2. Loose ends are forgotten. What was left for later disappears
    between one conversation and the next.
-3. **Code only grows.** Without review, every request brings more code
+3. Code only grows. Without review, every request brings more code
    and more risk.
-4. **Security gaps slip through.** An exposed key or an open route passes
+4. Security gaps slip through. An exposed key or an open route passes
    without anyone seeing it.
 
 Every session also starts from zero and rereads everything to find where
@@ -76,7 +76,7 @@ Each piece goes in only when the one below it cannot do the job:
 
 1. **Automatic checks**, the base. `scripts/check-all.sh`, hooks and the
    CI fail by themselves when something is forgotten.
-2. **A short skill at the right moment.** 22 skills, each with its moment.
+2. A short skill at the right moment. 19 skills, each with its moment.
    You never invoke one.
 3. **A rule**, in `AGENTS.md`, only when nothing else will do.
 
@@ -98,12 +98,13 @@ loses track.
 
 | | What it does in the kit |
 | --- | --- |
-| **Harness** | Hooks print the state when a session opens, with the last result of the checks, and refuse a pull request with no code review or whose checks have not passed on the change as it is. `scripts/check-all.sh` and the CI fail when a record is missing. The review of every pull request fails on a critical or high finding. Each skill has fixed steps for its moment |
+| **Harness** | Hooks print the state when a session opens, with the last result of the checks, and refuse a pull request with no code review or whose checks have not passed on the change as it is. `scripts/check-all.sh` and the CI fail when an item done shows no evidence or a page cites an id that does not exist. The review of every pull request fails on a critical or high finding. Each skill has fixed steps for its moment |
 | **Grounding** | `scripts/status.py` gives the state before the first step. `scripts/brain.py find` returns what the project already knows, before a task and before any question to the maker. The goals, decisions and scope in `docs/` come before a choice. The code graph answers who calls what from the code as it is today. A bug is reproduced by a test before any theory, a security finding counts only with a concrete result, and behaviour is compared with its reference before it is called done |
 
 Each needs the other. The harness makes the grounding happen: a hook shows
-the state, another reminds the agent to write down what it learned, and a
-check fails when a change has no record. The grounding gives the harness
+the state, and a check fails when an item is called done with nothing to
+show it works. The records that can be derived are derived: the history
+and the dashboard are read from git. The grounding gives the harness
 something real to check against: the review compares a change with the
 rules written for each file, and the checks compare the records with
 each other.
@@ -118,7 +119,7 @@ review and the checks of the CI still hold at each pull request.
 
 | Folder | What it is | Where it goes |
 | --- | --- | --- |
-| `project-template/` | The repository model: `AGENTS.md`, `docs/`, 22 skills, hooks, scripts, and CI with an automatic review | Each project |
+| `project-template/` | The repository model: `AGENTS.md`, `docs/`, 19 skills, hooks, scripts, and CI with an automatic review | Each project |
 | `user-level/` | Your rules and defaults for every project, such as "ask me before a prototype" | Your computer |
 | `install.sh` | One command that finds where it runs and installs accordingly: a new project, a project under way, or an update | Each project |
 | `desktop/` | Instructions and zipped skills for the Claude and ChatGPT desktop apps | No repository |
@@ -171,11 +172,11 @@ in, that part is skipped too: sign in (`gh auth login`) and run
 Then open your agent in the project and say what you want to build:
 
 ```sh
-cd my-app && claude                       # or codex, gemini, pi...
+cd my-app && claude                       # or codex, agy, pi...
 ```
 
 Or install from a prompt. Open your coding agent where the project is
-(Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode or Pi, in a
+(Claude Code, Codex, Antigravity, Copilot, Cursor, OpenCode or Pi, in a
 terminal or a desktop app, or a thread of a Claude Project) and paste:
 
 ```text
@@ -215,23 +216,23 @@ agent-kit new finances      # repository, first commit, token saved, main protec
 cd finances && claude
 ```
 
-> **You:** I want an app for the household finances.
+> You: I want an app for the household finances.
 >
-> **Agent:** Three questions before I plan:
+> Agent: Three questions before I plan:
 > 1. Who uses it? I recommend: only the family.
 > 2. Where do the expenses come from? I recommend: the bank statement, as CSV.
 > 3. Where does it run? I recommend: on your computer.
 >
-> **You:** Yes to all three.
+> You: Yes to all three.
 
 The agent sees that the project has not been started and opens
-`start-project`. `interview-owner` asks in rounds, each question with the
+`start-project`. `interview-maker` asks in rounds, each question with the
 answer it recommends, so "yes" is enough. Then you read the plan: the
 goals, the roadmap, and the decisions it assumed.
 
 ### The prototype is the one skill that asks
 
-> **Agent:** Before building the summary screen, I propose a throwaway
+> Agent: Before building the summary screen, I propose a throwaway
 > prototype for you to click through.
 >
 > | | Prototype | Build it for real |
@@ -280,19 +281,19 @@ backlog items, ranked by importance. One step stays with you:
 | --- | --- | --- | --- | --- | --- |
 | `status.py` | `brain.py find` | `plan-task-set` | the smallest change | code and security | `close-task-set` |
 
-- **The state arrives by itself.** Claude Code, Codex, Gemini CLI, Copilot
+- The state arrives by itself. Claude Code, Codex, Antigravity, Copilot
   and Cursor run `scripts/status.py` when a session opens. In about twenty
   lines it gives the phase, what comes next, the backlog, what waits for
   the maker, and the skill the moment calls for.
-- **No pull request leaves without a review.** A hook refuses
+- No pull request leaves without a review. A hook refuses
   `gh pr create` while the change has no recorded review, or has an open
   critical or high finding.
 
-## The 22 skills, and when they run
+## The 19 skills, and when they run
 
 You never invoke a skill. Each reaches the agent three ways: the table of
-rule 2 of `AGENTS.md`, which every agent reads; the description of each
-skill, by which Claude Code, Codex, Gemini CLI, Copilot, Cursor and Pi
+`docs/guided.md`, which the guided profile follows; the description of each
+skill, by which Claude Code, Codex, Antigravity, Copilot, Cursor and Pi
 pick it; and the state report at the start of a session. One skill runs
 the next: `plan-task-set` names the skills a task calls for,
 `close-task-set` the reviews and the records, `close-phase` the audits.
@@ -302,12 +303,15 @@ estimate of time and tokens.
 
 | Plan | Build | Review and audit | Record | Close and evolve |
 | --- | --- | --- | --- | --- |
-| `start-project` | `validate-against-reference` | `open-code-review` | `record-decision` | `close-task-set` |
-| `plan-task-set` | `diagnose-bug` | `security-review` | `defer-work` | `close-phase` |
-| `specify-work` | `write-setup-wizard` | `ponytail-audit` | `capture-lesson` | `update-from-template` |
-| `interview-owner` | `ponytail-debt` | `security-audit` | `update-brain` | |
-| `build-prototype` (asks) | | | `report-to-owner` | |
-| | | | `humanizer` | |
+| `start-project` | `validate-against-reference` | `open-code-review` | `update-brain` | `close-task-set` |
+| `plan-task-set` | `diagnose-bug` | `security-review` | `report-to-maker` | `close-phase` |
+| `specify-work` | `write-setup-wizard` | `ponytail-audit` | `fix-prose` | `update-from-template` |
+| `interview-maker` | `ponytail-debt` | `security-audit` | | |
+| `build-prototype` (asks) | | | | |
+
+A decision, a piece of work left for later and a lesson are written by a
+command, not a skill: `scripts/kit.py decide`, `defer` and `lesson` take
+the next id, check the row and print what follows from it.
 
 <details>
 <summary>When each skill runs</summary>
@@ -317,7 +321,7 @@ estimate of time and tokens.
 | `start-project` | A repository just made from the template, or a brief for a new project: placeholders, goals, decisions, inventory, roadmap, verification, and the rules, skills and checks fitted to the technology |
 | `plan-task-set` | Before any work: find it in the plan, check decisions, find what was not said, prioritize |
 | `specify-work` | An item whose behaviour no reference defines: acceptance criteria, gaps, assumptions |
-| `interview-owner` | A vague brief or goal (from `start-project` and `specify-work`), or when the maker asks to be questioned: rounds of numbered product questions, each with the recommended answer |
+| `interview-maker` | A vague brief or goal (from `start-project` and `specify-work`), or when the maker asks to be questioned: rounds of numbered product questions, each with the recommended answer |
 | `build-prototype` | Proposed, with its estimate of time and tokens, at the end of `start-project` or in `specify-work` when there are screens or rules the maker has not seen: a throwaway prototype on its own branch, its verdict recorded as a decision |
 | `validate-against-reference` | Before calling behaviour done |
 | `diagnose-bug` | Something broke, a test fails for no clear reason, or a fix did not hold: a loop that reproduces the bug, ranked hypotheses, the fix with a test that failed first, the cause recorded |
@@ -327,12 +331,9 @@ estimate of time and tokens.
 | `security-review` | Before the last commit of every set of tasks, or when a change touches a trust boundary: the security of the change, each finding checked by an agent that did not find it; prevails over the other reviews on security |
 | `ponytail-audit` | When a phase closes, when the kit is adopted in a project under way, or when an audit is asked: the whole repository, ranked, into backlog rows |
 | `security-audit` | When a phase closes (quick, on what changed), in a phase named `Security audit` that the plan puts before each critical milestone, when the kit is adopted (standard, the whole repository), or when a security audit is asked; findings registered in `docs/security/` |
-| `record-decision` | The maker decides, a task conflicts with a decision, or the agent settles what was left open |
-| `defer-work` | Something is left undone or moves phase |
-| `capture-lesson` | The maker corrects the agent, or a mistake repeats: the lesson and its guard |
 | `update-brain` | The agent learned something the next session will need: the note of its subject in the Second Brain |
-| `report-to-owner` | Any report or pull request description |
-| `humanizer` | Before any prose the agent wrote is committed or sent (a page, the README, a HISTORY line, a commit message, a pull request, a report): the last pass, which removes the signs of AI writing without changing what the text says |
+| `report-to-maker` | Any report or pull request description |
+| `fix-prose` | Before any prose the agent wrote is committed or sent, and when `check-prose.py` fails or warns: examples of how to rewrite each problem, without changing what the text says |
 | `close-task-set` | End of a pull request, phase or thread: review, records, checks and report |
 | `close-phase` | End of a phase: backlog to zero, checks, forecast, assumed decisions, lessons |
 | `update-from-template` | The template changed, or a lesson is worth taking to it |
@@ -377,21 +378,21 @@ itself inside the kit's process.
 
 ### Every pull request is reviewed twice
 
-1. **The agent reviews first, when the change needs it.** `open-code-review` lists every file of the
+1. The agent reviews first, when the change needs it. `open-code-review` lists every file of the
    change and the rules that match it, and the agent reviews them one by
    one. A hook lets the pull request out only after that. With the
    review in the CI on, a small change that touches no sensitive path,
    dependency or migration goes straight to it (`scripts/review.py
    classify`, `docs/review.toml`); without it, every change of code is
    reviewed first.
-2. **Another model reviews in the CI.** A model that did not write the
+2. Another model reviews in the CI. A model that did not write the
    change reviews it again and comments on the pull request, updating the
    comment on every push.
 
 Findings are rated critical, high, medium or low. Critical and high
 block the merge; medium and low are fixed when worth it.
 
-3. **Optionally, the other provider too.** With a Claude plan and a
+3. Optionally, the other provider too. With a Claude plan and a
    ChatGPT plan, the cross review has Codex review the agent's change
    (or Claude Code, when the agent is Codex or another) before the pull
    request, as a second opinion the agent checks like its own. It runs
@@ -400,7 +401,7 @@ block the merge; medium and low are fixed when worth it.
 
 The two reviews of every pull request run on your Pro or Max plan: `scripts/setup-github.sh` saves the
 `CLAUDE_CODE_OAUTH_TOKEN`, with no API key, and makes the `Review` check
-required on `main`, with "Require review from Code Owners", so that a
+required on `main`, with `Require review from Code Owners`, so that a
 pull request cannot switch the review off for itself.
 
 ### Security has its own method, which prevails
@@ -430,14 +431,14 @@ from the dashboard.
 python3 scripts/dashboard.py --out dashboard.html
 ```
 
-- **Today**: how the project is in one sentence, the deadline, the scope,
+- Today: how the project is in one sentence, the deadline, the scope,
   the cost and the trust at a glance, what the agent is doing now, what
   waits for the maker with the sentence that answers it, and the work
   done and to come.
-- **Scope and decisions**: what was agreed, every item under its phase,
+- Scope and decisions: what was agreed, every item under its phase,
   each change of the scope with its price in items, days and tokens, and
   the backlog.
-- **Cost and trust**: the tokens, what they would cost at API prices and
+- Cost and trust: the tokens, what they would cost at API prices and
   where they went, what is left to spend, the tests, the code review,
   security, the evidence of the items done, the risks and the
   deliberate shortcuts.
@@ -463,9 +464,9 @@ docs/lessons.md L-002
 docs/backlog/deferred.tsv B-012
 ```
 
-- **The Second Brain**: one Markdown note per subject in `docs/brain/`,
+- The Second Brain: one Markdown note per subject in `docs/brain/`,
   written while the agent learns. It opens as a vault in Obsidian.
-- **The code graph**: with `uv` on the machine, `scripts/code-graph.sh
+- The code graph: with `uv` on the machine, `scripts/code-graph.sh
   explain NAME` (or `path A B`, `query WORDS`) asks a graph of the code,
   built by [Graphify](https://github.com/Graphify-Labs/graphify) on demand,
   who calls what, instead of reading every file. It is rebuilt by each
@@ -478,7 +479,7 @@ docs/backlog/deferred.tsv B-012
   prepare the computer: [INSTALL.md](INSTALL.md#preparing-for-the-cross-review).
 - **Zero open loose ends** is the condition for a phase to close
   (`scripts/check-backlog.py --phase`).
-- **Done means shown to work**: every item done in the inventory points
+- Done means shown to work: every item done in the inventory points
   to a test that cites its id, or to a parity document or capture, and
   every criterion of its specification is cited by a test
   (`scripts/check-evidence.py`). Items done before the check are listed
@@ -486,7 +487,7 @@ docs/backlog/deferred.tsv B-012
 - **Every `TODO` cites a backlog item**, `# TODO(B-012): support XLSX`,
   and goes away when the item closes.
 - **A correction becomes a lesson, and a lesson becomes a check**
-  (`capture-lesson`, `L-002`).
+  (`scripts/kit.py lesson`, `L-002`).
 
 ## What it costs on your plan
 
@@ -509,19 +510,19 @@ session opens and refuse a pull request without a review.
 
 | Agent | What it reads | What the script does |
 | --- | --- | --- |
-| Claude Code | `CLAUDE.md` (imports `AGENTS.md`), `.claude/skills/`, `.claude/settings.json` (the hooks that print the state when a session starts, give the rules to every subagent, recall the Second Brain, ask for the records of a change that has none, and record the session for the dashboard when the agent stops, refuse a pull request without a code review, and the allowed check scripts) | Keeps them |
+| Claude Code | `CLAUDE.md` (imports `AGENTS.md`), `.claude/skills/`, `.claude/settings.json` (the hooks that print the state when a session starts and record the session for the dashboard when the agent stops, refuse a pull request without a code review, and the allowed check scripts) | Keeps them |
 | Codex CLI (and Codex in ChatGPT) | `AGENTS.md`; skills in `.agents/skills/`; hooks in `.codex/hooks.json` | Links `.agents/skills` to `.claude/skills`; writes the hooks that print the state when a session starts, record each session for the dashboard and refuse a pull request without a code review (trust them once in `/hooks`) |
-| Gemini CLI | `GEMINI.md` by default; skills in `.agents/skills/` | Links `.agents/skills`; writes `.gemini/settings.json` so it reads `AGENTS.md`, with the hooks that print the state when a session starts and refuse a pull request without a code review. Gemini asks before it loads a skill |
+| Antigravity (app and `agy` CLI; Gemini CLI no longer serves the Google AI plans) | `AGENTS.md`; skills in `.agents/skills/`; hooks in `.agents/hooks.json` | Links `.agents/skills`; writes the hooks that print the state when a session starts and refuse a pull request without a code review. `--tools gemini` gives these files |
 | GitHub Copilot | `.github/copilot-instructions.md`, `AGENTS.md`, skills in `.claude/skills/`, `.github/hooks/` | Writes a pointer, and the hooks that print the state when a session starts and refuse a pull request without a code review |
 | Cursor | `AGENTS.md`, `.cursor/rules/`, skills in `.agents/skills/`, `.cursor/hooks.json` | Links `.agents/skills`; writes a rule pointing to `AGENTS.md`, and the hooks that print the state when a session starts and refuse a pull request without a code review |
 | Pi | `AGENTS.md`; skills in `.pi/skills/`; extensions in `.pi/extensions/` | Links `.pi/skills` to `.claude/skills`; writes the extension that prints the state when a session starts and refuses a pull request without a code review (Pi loads the skills and the extension once you trust the project) |
 | OpenCode | `AGENTS.md`, skills in `.claude/skills/`, plugins in `.opencode/plugins/` | Writes the plugin that gives the state in each session and refuses a pull request without a code review |
-| Others (Aider, Zed, Amp, Jules...) | Usually `AGENTS.md`; otherwise point them to it (Aider: `--read AGENTS.md`) | Nothing needed; the git `pre-push` hook warns of a change without a code review |
+| Others (Aider, Zed, Amp, Jules...) | Usually `AGENTS.md`; otherwise point them to it (Aider: `--read AGENTS.md`) | Nothing needed; the git `pre-push` hook warns of a change without a code review, and with no remote on GitHub it runs the checks and refuses a push while they fail |
 
 On Windows, run it in WSL ([INSTALL.md](INSTALL.md#windows)). Claude Code
 asks once whether you trust the folder; accept it, or the project's
 allowed scripts keep asking for permission. An agent with no hook for
-the start of a session runs `python3 scripts/status.py` first, as rule 1
+the start of a session runs `python3 scripts/status.py` first, as rule 4
 of `AGENTS.md` says.
 
 In the cloud (a cloud session of Claude Code, or a thread of a Claude
@@ -569,58 +570,61 @@ asks what the project is and fills in the instructions for you to paste.
   known** (`scripts/brain.py find`); **the skills apply by themselves**.
 - **Write down what was learned** in the note of its subject in the
   Second Brain, citing the records rather than copying them.
-- **Who decides**: the maker, the goal and the scope; the agent, on the
+- Who decides: the maker, the goal and the scope; the agent, on the
   record, what was left open; the agent, the how.
-- **Prioritize before executing**, and say the order.
+- **Prioritize before executing**, and say the order (guided profile).
 - **Consult before conflicting** with a decision of the maker; never pick
   a side silently.
 - **Specify before building**, as much as the work needs: acceptance
   criteria a test can check, and what a maker usually leaves out.
-- **The smallest complete change**: stop at the first rung that holds,
+- The smallest complete change: stop at the first rung that holds,
   and never cut validation, error handling, security or accessibility.
   Every report ends with what was skipped and any risk.
 - **Engineering standards** (`docs/engineering.md`): logic apart from
   input and output, failures handled, no secret in the repository, a
   reason for every dependency.
 - **Validate against a reference**, and record the result.
-- **Nothing dropped silently**: what is left undone or moved goes to the
+- Nothing dropped silently: what is left undone or moved goes to the
   backlog register (`docs/backlog/deferred.tsv`), and the report names the
   item and the phase it moved to.
 - **A phase closes with its backlog at zero**
   (`scripts/check-backlog.py --phase`) and its security audit recorded
   (`scripts/security.py check --phase`).
-- **On security, `docs/security` prevails**: a finding needs a crossed
+- On security, `docs/security` prevails: a finding needs a crossed
   trust boundary and a concrete result; critical and high are fixed
   before the merge.
-- **At the end of each set of tasks**, update the inventory, the
-  dashboard (`scripts/dashboard.py --record`), the project log (what,
-  why, what followed, consequences) and `HISTORY.md` (one line per
-  change, in the style of Textpattern's HISTORY file).
+- **At the end of each set of tasks**, update the inventory and the
+  decisions. The title and the description of the pull request become
+  `HISTORY.md` (one line per change, in the style of Textpattern's
+  HISTORY file) and the timeline of the project log
+  (`scripts/records.py`). The dashboard reads its history from git.
 - **Decisions belong to the maker**, logged with an id, never erased.
-- **Tests**: those of the change while working, all once before
+- Tests: those of the change while working, all once before
   finishing; one good test for risky logic, not coverage; a bug is fixed
   with a test that fails first; never loosened to pass.
-- **Work lean, on the task**: read only what the task touches; tokens and
+- **Work lean, on the task** (guided profile): read only what the task touches; tokens and
   the maker's attention are part of the cost. A `TODO` met on the way is
   information, not a task.
-- **No stale notes**: every `TODO`, `FIXME`, `XXX` or `HACK` cites an open
+- No stale notes: every `TODO`, `FIXME`, `XXX` or `HACK` cites an open
   backlog row, `TODO(B-012)`, and goes away when the row closes; a
   deliberate shortcut says `shortcut: <limit>, <when to upgrade>`
   (`scripts/check-backlog.py` checks both).
-- **A lesson becomes a guard**: a check before a rule, a sharper rule
+- A lesson becomes a guard: a check before a rule, a sharper rule
   before a new one.
-- **Comments and writing**: code a person and an agent understand from
+- Comments and writing: code a person and an agent understand from
   one file: a short header per file, a short contract per public item,
-  inside a body only the why the code cannot show; plain words, outcome first; every piece of prose the agent writes
-  goes through `humanizer` before it is committed or sent.
+  inside a body only the why the code cannot show; plain words, outcome
+  first; every piece of prose the agent writes passes
+  `scripts/check-prose.py` before it is committed or sent.
 
-The full text is `project-template/AGENTS.md`.
+The full text is `project-template/AGENTS.md`, and for the guided
+profile `project-template/docs/guided.md`.
 
 ## Getting started
 
-1. **Install**: `curl -fsSL https://raw.githubusercontent.com/brahm/project-kit/main/install.sh | sh`
-2. **Create the project**: `agent-kit new my-project`
-3. **Talk**: `cd my-project && claude`
+1. Install: `curl -fsSL https://raw.githubusercontent.com/brahm/project-kit/main/install.sh | sh`
+2. Create the project: `agent-kit new my-project`
+3. Talk: `cd my-project && claude`
 
 Tell the agent, in your own words, what you want to build. It asks what
 it needs, does the rest, and reports what it assumed. In a folder you
@@ -675,8 +679,8 @@ skills and methods.
 | [ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert | MIT | The way of writing code, `ponytail-audit`, `ponytail-debt`, the review checklist, and the session metrics of the dashboard |
 | [open-code-review](https://github.com/alibaba/open-code-review) by Alibaba | Apache-2.0 | `open-code-review`: rules by file, metrics, and its `ocr` CLI when it is installed |
 | [security-audit](https://github.com/cloudflare/security-audit-skill) by Cloudflare, Inc. | MIT | `security-audit` and `security-review`: the method of every security review and audit. Its text is kept as written, with its licence, in the skill's folder |
-| [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock | MIT | `grilling`, `prototype`, `diagnosing-bugs` and `wizard` became `interview-owner`, `build-prototype`, `diagnose-bug` and `write-setup-wizard` |
-| [humanizer](https://github.com/blader/humanizer) by Siqi Chen (blader) | MIT | `humanizer`: the last pass on every piece of prose an agent writes, built on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing). Its text is kept as written, with its licence, in the skill's folder; the kit's own pages went through it in version 1.13.0 |
+| [mattpocock/skills](https://github.com/mattpocock/skills) by Matt Pocock | MIT | `grilling`, `prototype`, `diagnosing-bugs` and `wizard` became `interview-maker`, `build-prototype`, `diagnose-bug` and `write-setup-wizard` |
+| [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), Wikipedia | Guide | The signs of AI text that `scripts/check-prose.py` fails on, with *The Elements of Style* by William Strunk (1918, public domain) and the principles of ASD-STE100 for plain language. From 1.13.0 to 2.0.0-alpha.1 the kit used [humanizer](https://github.com/blader/humanizer) by Siqi Chen (MIT) for this |
 | ["Agent distraction"](https://developers.googleblog.com/agent-distraction/), Google | Article | The rules against stale `TODO`s and work outside the task |
 | [claude-code-action](https://github.com/anthropics/claude-code-action) by Anthropic | MIT | The automatic review of each pull request in the CI |
 | [Graphify](https://github.com/Graphify-Labs/graphify) by Graphify Labs | Apache-2.0 | The optional code graph: `scripts/code-graph.sh` runs a pinned version of it through `uvx`, from the code alone, with no model. Nothing of it is copied into the kit |
@@ -688,7 +692,7 @@ and [anthropics/skills](https://github.com/anthropics/skills) and
 sources of skills.
 
 The dashboard names ponytail, open-code-review, security-audit,
-mattpocock/skills, humanizer and the kit's creator in its footer.
+mattpocock/skills and the kit's creator in its footer.
 
 ## License
 

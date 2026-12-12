@@ -3,10 +3,10 @@
 (English: [INSTALL.md](INSTALL.md).)
 
 O Project Kit é o ponto de partida para projetos feitos com agentes de
-código. Este manual de instalação é para o maker que instala o kit, e cobre os três
+código. Este manual é para o maker que instala o kit. Ele cobre três
 casos: um projeto novo, um projeto que já está em andamento, e manter o
 kit e os seus projetos atualizados. O jeito mais simples é um prompt para
-o seu agente de código; por baixo, tudo é feito por um script só, o
+o seu agente de código. Por baixo, um script só faz tudo, o
 `install.sh`, no seu próprio computador. Tudo roda no seu plano Claude
 Pro ou Max, sem chave de API. Para rodar nos modelos de outro fornecedor
 ou num modelo do seu computador (Ollama, LM Studio, llama.cpp), veja o
@@ -15,13 +15,13 @@ ou num modelo do seu computador (Ollama, LM Studio, llama.cpp), veja o
 a passo, com os comandos para copiar e uma ilustração de cada tela em que
 você age.
 
-O que se instala é um harness para o agente, com os hooks, as
-verificações e a revisão que o seguram, e os registros que fazem o
-grounding dele no que o projeto já sabe. O
+O que se instala é um harness para o agente: os hooks, as verificações e
+a revisão que o seguram. Vêm junto os registros que fazem o grounding dele
+no que o projeto já sabe. O
 [LEIA-ME](LEIA-ME.md#harness-e-grounding) explica os dois termos. Os hooks
 fazem parte do que o instalador prepara. Num agente ou app que não roda
-nenhum, o resto depende de o agente seguir as regras, e num repositório
-no GitHub o CI continua conferindo cada pull request.
+nenhum, o resto depende de o agente seguir as regras. Num repositório no
+GitHub, o CI continua conferindo cada pull request.
 
 ## O que é preciso
 
@@ -62,7 +62,7 @@ no GitHub o CI continua conferindo cada pull request.
 
 Abra o seu agente de código onde o projeto está: uma pasta vazia para
 um projeto novo, o projeto que você já tem, ou um Projeto do Claude.
-Serve qualquer um destes: Claude Code, Codex, Gemini CLI, Copilot,
+Serve qualquer um destes: Claude Code, Codex, Antigravity, Copilot,
 Cursor, OpenCode ou Pi, no terminal ou num app desktop (a aba Code do app
 do Claude, o app do Codex, o Cursor, o VS Code), e também uma thread de
 um Projeto do Claude. Você não precisa informar pasta nem repositório.
@@ -151,7 +151,7 @@ terminal onde o seu agente roda (no WSL, no Windows):
    npm install -g @openai/codex                     # ou: brew install --cask codex
    ```
 
-3. **Entre em cada um com o seu plano.** Os dois abrem o navegador.
+3. Entre em cada um com o seu plano. Os dois abrem o navegador.
 
    ```sh
    claude auth login      # a conta do seu plano Claude Pro ou Max
@@ -162,10 +162,10 @@ terminal onde o seu agente roda (no WSL, no Windows):
    cruzada recusa um Codex logado com chave, porque a chave cobra cada
    revisão por uso. Pelo mesmo motivo, ela ignora `ANTHROPIC_API_KEY`,
    `OPENAI_API_KEY` e `CODEX_API_KEY` no seu terminal.
-4. **Confira.** Na pasta do projeto, `agent-kit detect` mostra
+4. Confira. Na pasta do projeto, `agent-kit detect` mostra
    `Cross review: ready` quando os dois estão logados. Senão, diz o que
    falta, como `codex not signed in with ChatGPT (codex login)`.
-5. **Ligue.** O instalador pergunta quando encontra os dois prontos
+5. Ligue. O instalador pergunta quando encontra os dois prontos
    (`agent-kit`, `agent-kit new NOME`, `agent-kit existing`). Num
    projeto que já tem o kit, `agent-kit update --cross-review on` na
    pasta dele, ou `cross_review = true` no `docs/review.toml`.
@@ -289,7 +289,10 @@ computador, `--no-git` para manter os arquivos sem repositório git,
 `--cross-review on` para uma segunda revisão pelo outro fornecedor,
 `--summary "uma ferramenta que ..."`, `--tools claude,codex`
 para os agentes que você usa (`claude`, `codex`, `pi`, `opencode`,
-`gemini`, `copilot`, `cursor`; todos por padrão), `--copy` se os links derem problema. `install.sh --help`
+`antigravity`, `copilot`, `cursor`; todos por padrão), `--model opus` para
+o modelo que vai fazer a maior parte do trabalho, que escolhe o perfil
+(`guided` ou `frontier`) e indica o agente desse caso, `--copy` se os
+links derem problema. `install.sh --help`
 lista todas.
 
 Se algo falhar no meio (sem rede, um erro no token), corrija e rode o
@@ -348,10 +351,13 @@ O que ele configura no repositório:
 - O ruleset `agent-kit: main` no branch padrão: as mudanças chegam por
   pull request; as verificações `Review` e as do `checks.yml` precisam
   passar; uma mudança em `.github/` ou no script da revisão espera pelo
-  responsável (Code Owners), que é você. Nenhuma aprovação mínima é exigida, porque uma conta
+  responsável (`Code Owners`), que é você. Nenhuma aprovação mínima é exigida, porque uma conta
   pessoal não consegue aprovar o próprio pull request; quando uma mudança
-  espera por você como Code Owner, você faz o merge com o bypass, que só
+  espera por você como `Code Owner`, você faz o merge com o bypass, que só
   funciona por pull request, nunca com um push direto.
+- Um merge com squash usa o título e a descrição do pull request como
+  mensagem do commit. O `HISTORY.md` e o log do projeto são feitos dessas
+  mensagens (`scripts/records.py`).
 
 O GitHub Free não tem rulesets para repositórios privados. Nesse caso o
 script avisa e segue: a revisão continua comentando em cada pull request,
@@ -392,11 +398,20 @@ mesmo.
    skills dele pela versão nova, mantendo os seus padrões.
 3. Num projeto, compara a versão do kit dele (`docs/kit.md`) com a mais
    nova e diz o que fazer.
+4. Um projeto do kit 1.x vai para a 2.0 por um script
+   (`tools/migrate-1x.py`), num branch novo, `agent-kit-2.0`. Ele grava o
+   `docs/kit.toml` com os valores com que o modelo foi preenchido, leva as
+   linhas próprias do `AGENTS.md` para o bloco do projeto, copia o kit
+   novo, traz o texto novo do modelo para as páginas do projeto e marca
+   onde termina o histórico escrito à mão. No fim, roda as verificações.
+   Ele não faz commit: o agente revisa a mudança e abre o pull request.
 
 O projeto em si é atualizado pelo agente dele: diga "atualize o kit". Ele
-lê o `HISTORY.md` do kit a partir da versão do projeto, traz cada mudança
-sem perder o que foi ajustado ao projeto (a skill `update-from-template`),
-roda as verificações e abre um pull request.
+lê o `HISTORY.md` do kit a partir da versão do projeto, copia os arquivos
+do kit com o `scripts/update-kit.py`, que mantém o que é do projeto (as
+regras próprias num bloco marcado do `AGENTS.md`, as verificações no
+`scripts/project-checks.sh`, a documentação e os registros), roda as
+verificações e abre um pull request (a skill `update-from-template`).
 
 ## Começar pelo "Use this template" do GitHub
 

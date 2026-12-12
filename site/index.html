@@ -237,7 +237,7 @@
         <p class="eyebrow">No seu agente</p>
         <div class="terminal">
           <div class="terminal__bar" aria-hidden="true"><i></i><i></i><i></i></div>
-          <pre><span class="c">Cole no Claude Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode ou Pi, no terminal, no app desktop ou numa thread de um Projeto do Claude:</span>
+          <pre><span class="c">Cole no Claude Code, Codex, Antigravity, Copilot, Cursor, OpenCode ou Pi, no terminal, no app desktop ou numa thread de um Projeto do Claude:</span>
 <span class="g" id="prompt-install">Instale o Project Kit (https://github.com/brahm/project-kit) nesta pasta: leia https://raw.githubusercontent.com/brahm/project-kit/main/INSTALL-AGENT.md e siga o procedimento. O que eu quero construir: ...</span></pre>
           <button class="copy copy--dark" type="button" aria-live="polite" data-copy="prompt-install">Copiar</button>
         </div>
@@ -274,14 +274,14 @@
           <ol class="steps">
             <li><span class="dot dot--green">1</span><div><code>agent-kit new financas</code><p>Repositório, primeiro commit, token salvo e main protegida</p></div></li>
             <li><span class="dot dot--green">2</span><div><code>cd financas &amp;&amp; claude</code><p>O agente vê "não iniciado" e abre a <code>start-project</code></p></div></li>
-            <li><span class="dot dot--blue">3</span><div><strong>Responda às perguntas</strong><p>A <code>interview-owner</code> pergunta em rodadas, cada uma com a resposta recomendada</p></div></li>
+            <li><span class="dot dot--blue">3</span><div><strong>Responda às perguntas</strong><p>A <code>interview-maker</code> pergunta em rodadas, cada uma com a resposta recomendada</p></div></li>
             <li><span class="dot dot--blue">4</span><div><strong>Leia o plano</strong><p>Objetivos, roteiro e as decisões que ele assumiu</p></div></li>
           </ol>
           <div class="chat card" aria-label="Exemplo ilustrativo de conversa">
             <p class="eyebrow">Exemplo ilustrativo</p>
             <p class="bubble bubble--me">Quero um app para as finanças da casa.</p>
             <div class="bubble bubble--agent">
-              <p><strong>Três perguntas antes de planejar:</strong></p>
+              <p>Três perguntas antes de planejar:</p>
               <ol>
                 <li><strong>Quem usa?</strong> Recomendo: só a família.</li>
                 <li><strong>De onde vêm os gastos?</strong> Recomendo: o extrato do banco em CSV.</li>
@@ -303,8 +303,8 @@
               <div class="proto__opt proto__opt--pick"><strong>Protótipo</strong><span>20 a 40 min do agente</span><span>100 a 200 mil tokens</span></div>
               <div class="proto__opt"><strong>Construir de verdade</strong><span>1 a 2 h do agente</span><span>400 a 700 mil tokens</span></div>
             </div>
-            <p><strong class="green">Recomendo o protótipo:</strong> a tela muda muito com o que você vir.</p>
-            <p><strong>Faço?</strong></p>
+            <p><span class="green">Recomendo o protótipo:</span> a tela muda muito com o que você vir.</p>
+            <p>Faço?</p>
           </div>
           <ul class="facts">
             <li class="card"><h4>A estimativa vem do painel</h4><p>Tempo e tokens saem das sessões de tamanho parecido em <code>sessions.tsv</code>.</p></li>
@@ -370,7 +370,7 @@
       <li style="--i:5"><span class="dot dot--green">6</span><strong>Fechar e relatar</strong><code>close-task-set</code></li>
     </ol>
     <div class="grid2">
-      <div class="card reveal"><h3>O estado chega sozinho</h3><p>Claude Code, Codex, Gemini CLI, Copilot e Cursor rodam o <code>status.py</code> ao abrir a sessão, e ele já diz qual skill o momento pede.</p></div>
+      <div class="card reveal"><h3>O estado chega sozinho</h3><p>Claude Code, Codex, Antigravity, Copilot e Cursor rodam o <code>status.py</code> ao abrir a sessão, e ele já diz qual skill o momento pede.</p></div>
       <div class="card reveal"><h3>Um PR sem revisão não sai</h3><p>Um hook recusa o <code>gh pr create</code> enquanto a mudança não tem revisão registrada ou tem um achado crítico ou alto aberto.</p></div>
     </div>
   </div>
@@ -384,7 +384,7 @@
     <div class="skills">
 {{skill_groups}}
     </div>
-    <p class="callout reveal"><code>build-prototype</code> (*) é a única que pergunta antes, com a estimativa de tempo e tokens. A <code>humanizer</code> faz a última revisão dos textos do agente.</p>
+    <p class="callout reveal"><code>build-prototype</code> (*) é a única que pergunta antes, com a estimativa de tempo e tokens. A <code>fix-prose</code> mostra como corrigir o que o <code>check-prose.py</code> reprova nos textos do agente.</p>
   </div>
 </section>
 
@@ -531,13 +531,13 @@ docs/lessons.md            L-002
 docs/backlog/deferred.tsv  B-012</span></pre>
         </div>
         <p class="small reveal">Saída ilustrativa</p>
-        <p class="reveal"><strong>Second Brain:</strong> uma nota em Markdown por assunto em <code>docs/brain/</code>, escrita enquanto o agente aprende. Abre no Obsidian.</p>
-        <p class="reveal"><strong>Grafo do código (opcional):</strong> com o <code>uv</code> na máquina, o <code>scripts/code-graph.sh</code> pergunta a um grafo montado pelo <a href="https://github.com/Graphify-Labs/graphify">Graphify</a> quem chama o quê, em vez de ler cada arquivo. Cada sessão refaz o grafo em segundos, sem modelo, e ele nunca vai para o repositório. A memória continua sendo o Second Brain.</p>
+        <p class="reveal">Second Brain: uma nota em Markdown por assunto em <code>docs/brain/</code>, escrita enquanto o agente aprende. Abre no Obsidian.</p>
+        <p class="reveal">Grafo do código (opcional): com o <code>uv</code> na máquina, o <code>scripts/code-graph.sh</code> pergunta a um grafo montado pelo <a href="https://github.com/Graphify-Labs/graphify">Graphify</a> quem chama o quê, em vez de ler cada arquivo. Cada sessão refaz o grafo em segundos, sem modelo, e ele nunca vai para o repositório. A memória continua sendo o Second Brain.</p>
       </div>
       <ul class="memo">
         <li class="card reveal"><span class="memo__big" data-count="0">0</span><div><p>pendências abertas: a condição para a fase fechar</p><code>check-backlog.py --phase</code></div></li>
         <li class="card reveal"><span class="memo__big">B-012</span><div><p>todo TODO cita uma pendência e sai quando ela fecha</p><code># TODO(B-012): suportar XLSX</code></div></li>
-        <li class="card reveal"><span class="memo__big">L-002</span><div><p>uma correção sua vira lição, e a lição vira verificação</p><code>capture-lesson</code></div></li>
+        <li class="card reveal"><span class="memo__big">L-002</span><div><p>uma correção sua vira lição, e a lição vira verificação</p><code>kit.py lesson</code></div></li>
       </ul>
     </div>
   </div>
@@ -563,7 +563,7 @@ docs/backlog/deferred.tsv  B-012</span></pre>
     <ul class="agents">
       <li class="card card--dark reveal"><h3 class="green">Claude Code</h3><p>skills, hooks e subagentes</p></li>
       <li class="card reveal"><h3>Codex CLI</h3><p>skills e hooks de sessão</p></li>
-      <li class="card reveal"><h3>Gemini CLI</h3><p>skills e hooks de sessão</p></li>
+      <li class="card reveal"><h3>Antigravity</h3><p>skills e hooks de sessão</p></li>
       <li class="card reveal"><h3>GitHub Copilot</h3><p>skills e hooks</p></li>
       <li class="card reveal"><h3>Cursor</h3><p>regra, skills e hooks</p></li>
       <li class="card reveal"><h3>Pi</h3><p>skills, estado e trava antes do PR, com qualquer fornecedor</p></li>

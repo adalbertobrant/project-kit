@@ -58,7 +58,7 @@ and on a repository on GitHub the CI still checks each pull request.
 
 Open your coding agent where the project is: an empty folder for a new
 project, the project you already have, or a Claude Project. Any of Claude
-Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode or Pi will do, in a
+Code, Codex, Antigravity, Copilot, Cursor, OpenCode or Pi will do, in a
 terminal or in a desktop app (the Code tab of the Claude app, the Codex
 app, Cursor, VS Code), and so will a thread of a Claude Project. You name
 no folder and no repository. Paste:
@@ -145,7 +145,7 @@ terminal where your agent runs (in WSL on Windows):
    npm install -g @openai/codex                     # or: brew install --cask codex
    ```
 
-3. **Sign in to each with its plan.** Both open your browser.
+3. Sign in to each with its plan. Both open your browser.
 
    ```sh
    claude auth login      # the account of your Claude Pro or Max plan
@@ -156,10 +156,10 @@ terminal where your agent runs (in WSL on Windows):
    refuses a Codex signed in with a key, because a key bills each review
    by use. It also ignores `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and
    `CODEX_API_KEY` in your shell for the same reason.
-4. **Check.** In the project's folder, `agent-kit detect` prints
+4. Check. In the project's folder, `agent-kit detect` prints
    `Cross review: ready` once both are signed in. Otherwise it says what
    is missing, such as `codex not signed in with ChatGPT (codex login)`.
-5. **Turn it on.** The installer asks when it finds both ready
+5. Turn it on. The installer asks when it finds both ready
    (`agent-kit`, `agent-kit new NAME`, `agent-kit existing`). For a
    project that already has the kit, `agent-kit update --cross-review on`
    in its folder, or `cross_review = true` in its `docs/review.toml`.
@@ -280,8 +280,10 @@ to create it under an organisation, `--no-github` to stay on your computer,
 `--no-git` to keep the files without a git repository, `--cross-review on`
 for a second review by the other provider, `--summary "a tool
 that ..."`, `--tools claude,codex` for the agents you use (`claude`,
-`codex`, `pi`, `opencode`, `gemini`, `copilot`, `cursor`; all by default), `--copy` if
-links are a problem. `install.sh --help` lists them all.
+`codex`, `pi`, `opencode`, `antigravity`, `copilot`, `cursor`; all by default),
+`--model opus` for the model that will do most of the work, which picks
+the profile (`guided` or `frontier`) and names the agent for that case,
+`--copy` if links are a problem. `install.sh --help` lists them all.
 
 If something fails halfway (no network, a typo in the token), fix it and
 run the same command again: the steps already done are kept.
@@ -339,10 +341,13 @@ What it sets on the repository:
 - The ruleset `agent-kit: main` on the default branch: changes arrive by
   pull request; the checks `Review` and those of `checks.yml` must pass;
   a change to `.github/` or to the review's script waits for the maker,
-  as Code Owner. No approval count is asked for, because a personal
+  as `Code Owner`. No approval count is asked for, because a personal
   account cannot approve its own pull request; when a change waits for
-  you as Code Owner, you merge it with the bypass, which works only
+  you as `Code Owner`, you merge it with the bypass, which works only
   through a pull request, never by a direct push.
+- A squash merge takes the title and the description of the pull request
+  as its commit message. `HISTORY.md` and the project log are built from
+  those messages (`scripts/records.py`).
 
 GitHub Free has no rulesets for private repositories. The script then
 says so and goes on: the review still comments on every pull request, but
@@ -383,11 +388,21 @@ same.
    skills with the new version, keeping your defaults.
 3. In a project, compares its kit version (`docs/kit.md`) with the
    newest, and says what to do.
+4. A project of the kit 1.x goes to 2.0 by a script
+   (`tools/migrate-1x.py`), on a new branch `agent-kit-2.0`. It writes
+   `docs/kit.toml` with the values the template was filled with, moves
+   the project's own lines of `AGENTS.md` into its block, copies the new
+   kit, brings the new text of the template into the project's pages,
+   marks where the history written by hand ends, and runs the checks.
+   It commits nothing: the agent reviews the change and opens the pull
+   request.
 
 The project itself is updated by its agent: say "update the kit". It reads
-the kit's `HISTORY.md` from the project's version on, takes each change
-without losing what was fitted to the project (the `update-from-template`
-skill), runs the checks and opens a pull request.
+the kit's `HISTORY.md` from the project's version on, copies the kit's
+files with `scripts/update-kit.py`, which keeps what belongs to the
+project (its own rules in a marked block of `AGENTS.md`, its checks in
+`scripts/project-checks.sh`, its docs and records), runs the checks and
+opens a pull request (the `update-from-template` skill).
 
 ## Starting from GitHub's "Use this template"
 

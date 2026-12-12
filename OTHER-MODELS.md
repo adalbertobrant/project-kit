@@ -62,19 +62,29 @@ Whatever the way, three things stay as they are:
   Claude plan (`claude setup-token`). Without the token, GitHub skips it
   with a notice and the check passes; the review that the agent does
   before each pull request, and the gate that waits for it, still run.
-- **The cross review uses Claude's and Codex's own plans.** When the
+- The cross review uses Claude's and Codex's own plans. When the
   agent runs on another provider, the cross review asks Claude (on your
   Claude plan) or Codex (on your ChatGPT plan) for the second opinion,
   never the provider the agent is pointed to, and it leaves that
   provider's keys out of the reviewer's environment.
-- **Each provider sees the code it works on.** A model on your computer
+- Each provider sees the code it works on. A model on your computer
   is the only way in which the code stays there.
 
 ## What each case leaves out
 
+What stops a change with red checks from reaching main does not depend
+on the agent. It depends on where the project lives, as the table
+"Guarantees" of `docs/kit.md` in the template says. On GitHub with
+required checks, the server refuses the merge whatever the agent did. On
+a private repository of GitHub Free, nothing on the server stops it, and
+the agent's gate and the state report are what is left. With no remote
+on GitHub, the `pre-push` hook runs the checks and refuses the push. The
+agent changes what happens before that, in the session:
+
 | | Claude Code, Claude plan | Claude Code, another provider | Claude Code, local model | Pi | OpenCode |
 | --- | --- | --- | --- | --- | --- |
 | Rules (`AGENTS.md`) and skills | Yes | Yes | Yes | Yes | Yes |
+| The guarantees of where the project lives (the CI, the rules of main, the `pre-push` hook) | Yes | Yes | Yes | Yes | Yes |
 | State when a session starts | Yes | Yes | Yes | Yes, once the project is trusted | Yes, by an experimental hook of OpenCode |
 | Gate: no pull request without a code review | Yes | Yes | Yes | Yes, once the project is trusted | Yes |
 | Record of each session in the dashboard | Yes | Yes | Yes | No | No |
@@ -205,7 +215,7 @@ What it leaves out:
   tools; Ollama's documentation asks for both. The rules, a skill and the
   files of a task take a good part of that. Ollama may give less unless you
   set it; `ollama ps` shows it, in the column CONTEXT.
-- **The hardware sets the pace.** A model small enough for a laptop is
+- The hardware sets the pace. A model small enough for a laptop is
   slow on long tasks and weaker at multi-step procedures; the kit works
   best with the largest model your computer can run.
 - Subagents run on the same local model, so the separate check of a
@@ -258,7 +268,7 @@ The kit gives OpenCode:
   the project in each session and refuses a pull request whose change has
   no code review recorded. The state uses a hook that OpenCode marks as
   experimental; if a version drops it, the agent runs
-  `python3 scripts/status.py` by rule 1 of `AGENTS.md`, as any agent
+  `python3 scripts/status.py` by rule 4 of `AGENTS.md`, as any agent
   without hooks does.
 - The git `pre-push` hook.
 

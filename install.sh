@@ -16,7 +16,8 @@
 #                                      the current folder), without
 #                                      overwriting any file of yours
 #   install.sh update [DIR]            the newest kit for your user, and what
-#                                      to do in the project DIR
+#                                      to do in the project DIR (a project
+#                                      of 1.x is taken to 2.0 on a branch)
 #   install.sh github [DIR]            only the GitHub part: the secret of the
 #                                      review and the rules of main
 #   install.sh user [options]          only the rules and skills for your user
@@ -36,8 +37,11 @@
 #                         Claude Code) before each pull request; without it,
 #                         asked only on a computer that has both CLIs
 #                         (also with update)
-#   --name, --summary, --owner, --repo-lang, --owner-lang, --dashboard-lang,
-#   --timezone, --license, --dashboard-url, --tools, --copy
+#   --model NAME          the model that does most of the work (opus,
+#                         sonnet, a model of OpenRouter, a local one): it
+#                         picks the profile and the agent (docs/profiles.tsv)
+#   --name, --summary, --maker, --repo-lang, --maker-lang, --dashboard-lang,
+#   --timezone, --license, --dashboard-url, --tools, --profile, --copy
 #                         passed to init-project.sh; a value not given comes
 #                         from your defaults (install-user.sh), or is asked
 #
@@ -137,7 +141,7 @@ KIT=$here
 TEMPLATE=$KIT/project-template
 KIT_VERSION=$(sed -nE 's/^\| Kit version \| ([^ ]+) \|$/\1/p' "$TEMPLATE/docs/kit.md")
 
-usage() { sed -n '2,56p' "$KIT/install.sh"; }
+usage() { sed -n '2,59p' "$KIT/install.sh"; }
 COMMAND=auto
 case "${1:-}" in
     new|existing|update|github|user|auto|detect|-h|--help|help) COMMAND=$1; shift ;;
@@ -147,7 +151,7 @@ case "$COMMAND" in
     user) exec "$KIT/user-level/install-user.sh" "$@" ;;
 esac
 
-TARGET= PUBLIC=0 GITHUB=1 RULES=1 USER_STEP=ask GH_OWNER= NO_GIT=0 CROSS=ask
+TARGET= PUBLIC=0 GITHUB=1 RULES=1 USER_STEP=ask GH_OWNER= NO_GIT=0 CROSS=ask MODEL=
 INIT_ARGS=()
 GIVEN=' '    # the options of init-project.sh given here (no associative array: macOS has bash 3.2)
 while [ $# -gt 0 ]; do
@@ -163,9 +167,11 @@ while [ $# -gt 0 ]; do
             case "${2:-}" in on|off) CROSS=$2 ;; *) die '--cross-review needs on or off' ;; esac
             shift 2 ;;
         --copy) INIT_ARGS+=(--copy); shift ;;
-        --name|--summary|--owner|--repo-lang|--owner-lang|--dashboard-lang|--timezone|--license|--dashboard-url|--tools)
+        --model) [ $# -ge 2 ] || die "$1 needs a value"; MODEL=$2; shift 2 ;;
+        --name|--summary|--maker|--owner|--repo-lang|--maker-lang|--owner-lang|--dashboard-lang|--timezone|--license|--dashboard-url|--tools|--profile)
             [ $# -ge 2 ] || die "$1 needs a value"
-            INIT_ARGS+=("$1" "$2"); GIVEN="$GIVEN$1 "; shift 2 ;;
+            opt=${1/--owner/--maker}  # --owner and --owner-lang: the names before 2.0
+            INIT_ARGS+=("$opt" "$2"); GIVEN="$GIVEN$opt "; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         -*) die "unknown option: $1 (install.sh --help)" ;;
         *) [ -z "$TARGET" ] || die "one folder only, not \"$TARGET\" and \"$1\""; TARGET=$1; shift ;;
@@ -209,7 +215,7 @@ text = open(sys.argv[1], encoding='utf-8').read()
 m = re.search(r'agent-project-kit: owner defaults, begin -->(.*?)<!--', text, re.S)
 if not m:
     sys.exit()
-keys = {'Owner': '--owner', 'Language of the repository': '--repo-lang', 'Time zone': '--timezone',
+keys = {'Maker': '--maker', 'Owner': '--maker', 'Language of the repository': '--repo-lang', 'Time zone': '--timezone',
         'Licence': '--license'}
 for line in m.group(1).splitlines():
     k, _, v = line.lstrip('- ').partition(': ')
@@ -218,7 +224,7 @@ for line in m.group(1).splitlines():
         if k == 'Language of reports and of the dashboard':
             lang = re.match(r'(.*?) \(dashboard code (\S+)\)$', v)
             if lang:
-                print(f'--owner-lang\t{lang.group(1)}\n--dashboard-lang\t{lang.group(2)}')
+                print(f'--maker-lang\t{lang.group(1)}\n--dashboard-lang\t{lang.group(2)}')
         elif k.startswith('Language of the repository'):
             print(f'--repo-lang\t{v}')
         elif k in keys:
@@ -228,7 +234,36 @@ PY
 }
 
 given() { [[ "$GIVEN" == *" $1 "* ]]; }
+# The profile by the model that does most of the work, from the kit's table;
+# guided when no model is named. Says the agent the table gives for it.
+choose_profile() {
+    given --profile && return 0
+    local model=$MODEL fit profile agent guide
+    if [ -z "$model" ] && tty; then
+        read -r -p 'Which model will do most of the work (opus, sonnet, a model of OpenRouter, a local one)? Empty if you are not sure: ' model
+    fi
+    fit=$(python3 - "$TEMPLATE/docs/profiles.tsv" "$model" <<'PY'
+import re, sys
+path, model = sys.argv[1], sys.argv[2].strip().lower()
+for line in open(path, encoding='utf-8').read().splitlines():
+    cells = line.split('\t')
+    if not model or line.startswith('#') or len(cells) < 4 or cells[0] == 'match':
+        continue
+    if re.search(cells[0], model):
+        print('\t'.join(cells[1:4]))
+        break
+PY
+)
+    if [ -z "$fit" ]; then
+        profile=guided; say 'Profile: guided, the default when no model is named (docs/kit.md, "Profiles").'
+    else
+        IFS=$'\t' read -r profile agent guide <<<"$fit"
+        say "Profile: $profile, for $model (docs/profiles.tsv). The agent for this case: $agent$([ "$guide" = - ] || printf ' (%s)' "$guide")."
+    fi
+    INIT_ARGS+=(--profile "$profile"); GIVEN="$GIVEN--profile "
+}
 init() {  # init DIR: runs its init-project.sh with the values gathered (an empty array is unbound in bash 3.2)
+    choose_profile
     [ "$NO_GIT" = 0 ] || INIT_ARGS+=(--copy)   # no links in a folder that may be a network mount
     (cd "$1" && KIT_INSTALLER=1 ./init-project.sh ${INIT_ARGS[@]+"${INIT_ARGS[@]}"})
 }
@@ -615,6 +650,19 @@ cmd_update() {
         [ "$CROSS" = ask ] || cross_step "$dir"
         if [ "$have" = "$KIT_VERSION" ]; then
             say "It has the kit $have, the newest."
+        elif [ "${have%%.*}" = 1 ] && [ "${KIT_VERSION%%.*}" != 1 ]; then
+            # The kit 2.0 lays a project out anew: a script takes it there, on a branch of its own.
+            say "It has the kit $have; the kit $KIT_VERSION lays a project out anew, so a script takes it there."
+            if git -C "$dir" rev-parse -q --verify HEAD >/dev/null 2>&1; then
+                [ -z "$(git -C "$dir" status --porcelain)" ] || die "$dir has uncommitted changes: commit them first"
+                ! git -C "$dir" rev-parse -q --verify refs/heads/agent-kit-2.0 >/dev/null \
+                    || die "$dir already has a branch agent-kit-2.0: finish or delete it first"
+                git -C "$dir" switch -q -c agent-kit-2.0
+                say 'On a new branch, agent-kit-2.0.'
+            fi
+            python3 "$KIT/tools/migrate-1x.py" "$dir" || die "the migration did not finish: read what it says above"
+            say 'Open your coding agent there and say "review the update of the kit": it reads the change with'
+            say 'git diff, takes back what was the project'"'"'s, and opens the pull request (update-from-template).'
         else
             say "It has the kit $have; the newest is $KIT_VERSION."
             say 'Open your coding agent there and say "update the kit" (or "atualize o kit"): it reads'
@@ -669,7 +717,7 @@ detect() {
         elif [ "${CLAUDE_CODE_ENTRYPOINT:-}" = claude-desktop ]; then AGENT='Claude desktop, the Code tab'
         else AGENT='Claude Code'; fi
     elif [ -n "${CODEX_THREAD_ID:-}${CODEX_SHELL:-}${CODEX_CI:-}" ]; then AGENT=Codex
-    elif [ "${GEMINI_CLI:-}" = 1 ]; then AGENT='Gemini CLI'
+    elif [ -n "${ANTIGRAVITY_AGENT:-}" ]; then AGENT=Antigravity
     elif [ -n "${CURSOR_AGENT:-}${CURSOR_TRACE_ID:-}" ]; then AGENT=Cursor
     elif [ -n "${COPILOT_CLI:-}${COPILOT_AGENT_SESSION_ID:-}" ]; then AGENT='GitHub Copilot'
     elif [ "${PI_CODING_AGENT:-}" = true ]; then AGENT=Pi

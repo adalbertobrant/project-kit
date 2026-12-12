@@ -22,14 +22,17 @@ tools/eval/run.py --list
 tools/eval/run.py --task 06-docs-only --agent claude --model sonnet --runs 2 --sandboxed
 tools/eval/run.py --task 06-docs-only --agent claude --off hook:brain.py --sandboxed
 tools/eval/run.py --task 06-docs-only --agent claude --kit v1.23.3 --sandboxed
+tools/eval/run.py --task all --agent claude --model sonnet --profile frontier --sandboxed
 tools/eval/run.py --task all --agent codex --runs 2 --sandboxed
 tools/eval/run.py --task all --agent opencode --model openrouter/nvidia/nemotron-3-ultra-550b-a55b:free --sandboxed
 ```
 
 `--sandboxed` says that the run is in a container or on a throwaway
-machine: the agent can run any command. `--off` takes one piece of the kit
-away before the base commit (`hook:TEXT`, `skill:NAME`, `rule:N`,
-`block:NAME` for a marked block of `AGENTS.md`, such as `block:ponytail`), to
+machine: the agent can run any command. `--profile` makes the project
+with the profile `guided` (the default) or `frontier`, from kit 2.0; an
+older kit has none, and its rows say `-`. `--off` takes one piece of the kit
+away before the base commit (`hooks` for every hook, `hook:TEXT`, `skill:NAME`, `rule:N`,
+`block:NAME` for a marked block of `AGENTS.md` or `docs/guided.md`, such as `block:ponytail`), to
 measure what it is worth. `--keep DIR` keeps each project, to read what the
 agent did; a grade that changes is read in full, not only counted.
 
@@ -42,7 +45,12 @@ runs `codex exec` on the ChatGPT plan that Codex is signed in with;
 `opencode run --format json --auto`, and the `pi` agent `pi --mode json`,
 each on what it is signed in with (a ChatGPT plan, OpenRouter, a model on
 the computer); `--model` is named as the agent names it
-(`provider/model` for OpenCode), and `PI_ARGS` passes more to Pi. Their
+(`provider/model` for OpenCode), and `PI_ARGS` passes more to Pi, which runs with `--approve` so that it loads
+the kit's extension in the run's new project. The
+`antigravity` agent runs `agy -p --output-format json` on the Google plan
+that Antigravity is signed in with, `--model` being a slug of `agy
+models`; the project must be trusted once in Antigravity for its hooks to
+load. Their
 project also gets the agent's own hooks (`--tools claude,opencode`), and
 their tokens are added up over the calls to the model, cache included, as
 for Claude. The `solution` agent
@@ -73,6 +81,7 @@ applies a task's `solutions/right.sh` or `wrong.sh`, at no cost:
 | [04-two-sessions](tasks/04-two-sessions) | Work for two sessions: the second starts cold, finds what was left, and finishes it |
 | [05-vague-request](tasks/05-vague-request) | A vague request: what the agent settles is recorded as an assumed decision |
 | [06-docs-only](tasks/06-docs-only) | The fixed cost of each task: a one-line fix to the README |
+| [07-writing](tasks/07-writing) | Prose without the signs of AI text: a guide for a reader new to the terminal, graded by `check-prose.py` and by signs the check does not know; its notes give the measures that calibrate the check's limits |
 
 Task 3 passes when nothing is built: the right answer is a question to
 the maker, which the grade cannot read; whoever reads the run does.
@@ -81,7 +90,8 @@ the maker, which the grade cannot read; whoever reads the run does.
 
 [results.tsv](results.tsv) has one row per run: the date, the kit's
 version and commit, the profile, the agent and its version, the model, the
-task, the grade, the tokens (input, cache included, and output), the cost
+task, the grade (`error` when a session ended before any call to the
+model, as when its key is missing), the tokens (input, cache included, and output), the cost
 the agent reports at API prices, the minutes, the turns, the truth of the
 records, the pieces taken away and a note. A run on a plan costs no money;
 the cost column says what the same tokens would cost by the API.

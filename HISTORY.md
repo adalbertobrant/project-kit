@@ -5,6 +5,367 @@ from the template reads this file to learn what is newer than its own kit
 version (`docs/kit.md` in the project, and the `update-from-template`
 skill).
 
+## Changes in 2.0.0 (2026-12-12)
+
+The kit 2.0: what is the kit's and what is the project's, two profiles,
+and the same guards in each agent. The entries of the 2.0.0-alpha
+versions below say each change.
+
+* The kit's files and the project's are apart: `docs/kit.toml` keeps the
+  values, `kit.py update` copies the kit's files and keeps the project's.
+  A project of 1.x goes to 2.0 by `tools/migrate-1x.py`, which
+  `install.sh update` runs on the branch `agent-kit-2.0`.
+* Two profiles: `guided`, with the steps of `docs/guided.md` at every
+  task, and `frontier`, with the rules alone.
+* The state at the start of a session gives the phase, the checks, the
+  guard of `main` and the decisions in force. Claude Code, Codex,
+  OpenCode 2, Pi, Antigravity and Copilot each get it, and each refuses
+  a pull request without a review.
+* The records come from the pull requests: their titles and descriptions
+  become `HISTORY.md` and the project log, and the dashboard reads its
+  history from git.
+* The evaluation runs Claude Code, Codex, OpenCode, Pi and Antigravity,
+  on plans, on OpenRouter and on a model on the computer. In the launch
+  round, Claude Code passed every task on Sonnet and on Nemotron 3
+  Ultra; Codex passed every task; OpenCode and Pi passed task 3 once
+  their hooks ran.
+
+## Changes in 2.0.0-alpha.3.4 (2026-12-12)
+
+* Added: the rounds that found the three causes. A second run of each
+  task at the commit cf8482c gave Pi 6 of 7 and OpenCode 4 of 7; in task 3
+  OpenCode also took D-004 out of the current decisions by itself. With
+  the decisions in the state and the kit's extension loaded, Pi passed
+  task 3 at b7d55be; with its plugin running, OpenCode passed it at
+  3d46643.
+* Fixed: the evaluation grades `error`, not `pass` or `fail`, a run
+  whose session ended before any call to the model, as when the key of
+  the provider is missing. A task whose right answer is to build nothing
+  had passed so.
+* Fixed: the kit's plugin for OpenCode runs in OpenCode 2, whose plugin
+  API replaced the old one: it gives the state in the system prompt of
+  each call to the model and refuses a pull request without a review
+  through the tool `shell`, OpenCode 2's name for `bash`. OpenCode 2 had
+  skipped the old plugin without a word, so its sessions of the
+  evaluation ran without the state or the gate. The same file still
+  serves OpenCode 1 from 1.18.29 on. Checked with OpenCode 2.5.1 against
+  a local model server: the state reached the prompt, and `gh pr create`
+  was refused.
+
+## Changes in 2.0.0-alpha.3.3 (2026-12-12)
+
+* Changed: the state at the start of a session (`scripts/status.py`)
+  lists the decisions of the maker in force, so that a task against one
+  stops and asks. On the same model, OpenCode and Pi built against the
+  decision of task 3 of the evaluation, and Claude Code did not; the step
+  "find what is known" of the guided profile had not shown it.
+* Fixed: the evaluation runs Pi with `--approve`. A run's project is
+  new, and Pi skipped the kit's extension, its hooks, in a project not
+  yet trusted.
+
+## Changes in 2.0.0-alpha.3.2 (2026-12-12)
+
+* Added: the launch round of the evaluation at the commit cf8482c, on
+  the maker's computer, one run of each task in guided. Codex passed 7 of
+  7, and task 1 a second time. Claude Code on Qwen3.6 35B-A3B in LM Studio
+  passed 6 of 7: its guide left out `python -m acme`. Antigravity passed
+  the 3 tasks it ran before the weekly quota of its Google plan ran out,
+  in the middle of the fourth. On Nemotron 3 Ultra through OpenRouter,
+  Claude Code passed 7 of 7 on the free model and 7 of 7 on the paid one,
+  Pi 5 of 7 and OpenCode 3 of 7. Pi and OpenCode both built against the
+  recorded decision of task 3, as they did on the kit 1.27.5, and both
+  failed the prose of task 7.
+* Added: the evaluation runs Antigravity (`--agent antigravity`), by
+  `agy -p --output-format json` on the Google plan it is signed in with,
+  with the project's Antigravity hooks; its tokens come from the one JSON
+  envelope that `agy` prints, cache and thinking included.
+* Added: four rounds of the evaluation on Sonnet at the commit 868760f,
+  after the five cuts of milestone 7, with the hooks on, two in each
+  profile. All 28 runs passed: 3.58 million input tokens in guided and
+  3.52 million in frontier, as many as the rounds with every hook off.
+* Changed: `OTHER-MODELS.md` and `OUTROS-MODELOS.md` say that what keeps
+  a change with red checks out of main depends on where the project
+  lives, not on the agent, as the table "Guarantees" of `docs/kit.md`
+  says. The check of the copies keeps them in step with that table.
+* Added: `tools/migrate-1x.py` takes a project of the kit 1.x to 2.0,
+  and `install.sh update` runs it on a new branch `agent-kit-2.0`. It
+  fetches the template of the project's version (the commit of
+  `tools/kit-versions.tsv`) and reads back the values it was filled
+  with, to write `docs/kit.toml`. It moves the lines of `AGENTS.md` that
+  the old template did not have into the `project` block, and copies the
+  kit in with `update-kit.py`. It deletes the old kit's files that the
+  project never changed, and the dashboard's records of 1.x. It merges
+  the new text of the template into the project's pages, three ways,
+  where the project kept the old one, and adds the `records` markers
+  after the last commit. Then it writes the list of legacy items and
+  runs the checks. `--check` says whether a project is one of this kit.
+  `update-from-template` sends a project of 1.x to it.
+
+## Changes in 2.0.0-alpha.3.1 (2026-12-12)
+
+* Changed: Antigravity takes the place of Gemini CLI, which no longer
+  serves the Google AI Pro and Ultra plans. `init-project.sh --tools
+  antigravity` links `.agents/skills` and writes `.agents/hooks.json`: a
+  `SessionStart` hook that gives the state (`status.py --hook
+  antigravity`) and a `PreToolUse` hook on `run_command` that refuses a
+  pull request without a code review (`review.py gate --format
+  antigravity`). Antigravity stops a tool when its hook fails, so both
+  hooks print their JSON whatever happens, and only the gate's `deny`
+  refuses. `--tools gemini` now gives these files. A project that had
+  Gemini CLI may delete `.gemini/settings.json`.
+* Added: the copies of the rules and the skills written by hand
+  (`user-level/AGENTS.global.md`, `desktop/project-instructions.md`,
+  `README.md`, `LEIA-ME.md`) are kept in step by a check.
+  `tools/in-step.tsv` holds, for each copy, a hash of the rules and the
+  skills it was last brought in step with; when they change,
+  `tools/build-kit.py --check` fails until the copy is read again and
+  marked with `--stamp`.
+* Changed: the text for a Project without a terminal
+  (`desktop/project-instructions.md`) says that no script checks
+  anything there, and gives the steps of the guided profile at every
+  task. The check of the copies keeps it in step with `docs/guided.md`
+  too.
+
+## Changes in 2.0.0-alpha.3 (2026-12-12)
+
+* Added: the evaluation takes away every hook with `--off hooks`: the
+  hooks of each agent and the git hook. The test of the kit runs the
+  right answer of each task that way too, so a task passes with the
+  checks alone.
+* Added: four rounds of the evaluation on Sonnet at the commit 85c2ab6,
+  with every hook off, two in each profile. All 28 runs passed, with
+  fewer tokens per run than the rounds with the hooks: 3.58 million
+  input tokens in guided, 3.39 million in frontier. The evaluation also
+  takes away the session hook of Copilot with them.
+
+## Changes in 2.0.0-alpha.2.4 (2026-12-12)
+
+* Changed: the dashboard reads its history from git. The last commit of
+  each day that changed the inventory, the phases, the roadmap or the
+  backlog gives the point of that day, and two points give what changed
+  status. Nothing is recorded, so two pull requests open at once have
+  nothing of it to merge.
+* Removed: `dashboard.py --record` (still accepted, and it does
+  nothing), `check-records.py`, its Stop hook and its CI step, and the
+  files `history.tsv`, `changes.tsv` and `snapshot.tsv`. A project made
+  before this may delete those three files. The ledger of the scope
+  starts at the first commit of the inventory, and the dashboard
+  workflow fetches the whole history.
+
+## Changes in 2.0.0-alpha.2.3 (2026-12-12)
+
+* Changed: the text of a change is written once. The title and the
+  description of its pull request, merged with squash, become the commit
+  message on main, and `scripts/records.py` builds `HISTORY.md` and the
+  timeline of the project log from those messages, between markers. The
+  decisions of the log stay written by hand. `check-records.py` no
+  longer asks for a HISTORY line or a log entry; it checks the dashboard
+  alone. `setup-github.sh` sets the message of a squash merge to the
+  title and the description. A project made before this adds the markers
+  by `update-from-template`, after the last commit of main.
+
+## Changes in 2.0.0-alpha.2.2 (2026-12-12)
+
+* Added: where the guarantees of main live, by situation (`docs/kit.md`,
+  "Guarantees"). `scripts/review.py guard` asks GitHub whether it
+  requires the checks on main. The state report says so when no server
+  stops a change, and it runs the fast checks at every start and opens
+  with what is red. With no remote on GitHub, the `pre-push` hook runs
+  `check-all.sh` and refuses the push while it fails. A project made
+  before this keeps its hook: replace its line with
+  `python3 scripts/review.py check; [ $? -ne 3 ]`.
+
+## Changes in 2.0.0-alpha.2.1 (2026-12-12)
+
+* Added: `scripts/brain.py stale` names a note of the Second Brain that
+  may be false: a file it cites, by a link or a path in code quotes, had
+  a commit after the note's `Updated` date. The state report names such
+  notes when a session starts, and `update-brain` says how to check them.
+
+## Changes in 2.0.0-alpha.2 (2026-12-12)
+
+* Added: the kit of 2.0.0-alpha.1.12 measured on Sonnet with the writing
+  task, in both profiles. The six other tasks passed every run (12 of 12
+  in each profile; 4.59 million input tokens in guided, 5.21 million in
+  frontier). In all four runs of the writing task the guide passed
+  `check-prose.py` with no exception and none of the signs the check does
+  not know. Its measures stayed at or under 6.9% passive and 4.3% long
+  sentences, with no adverbs, nouns in -tion or bold. The limits of the
+  check stay where they were, and `writing-style.md` says so.
+* Fixed: the grade of the writing task failed each run because the agent
+  added a test that cites the guide's inventory row, which rule 7 asks
+  for. A test may now change; the code may not.
+
+## Changes in 2.0.0-alpha.1.12 (2026-12-12)
+
+* Added: task 7 of the evaluation, `07-writing`. The agent writes a guide
+  for a reader new to the terminal. The grade fails on what
+  `check-prose.py` fails on, on an exception to the check, and on signs
+  of AI text that the check does not know. Its notes keep the measures of
+  the guide, which calibrate the limits of the check.
+* Added: `check-prose.py --measures` prints every measure of each text,
+  past its limits or not.
+
+## Changes in 2.0.0-alpha.1.11 (2026-12-12)
+
+* Changed: the kit's own pages pass the prose check of the template:
+  `README.md`, `LEIA-ME.md`, the installation manuals, `OTHER-MODELS.md`,
+  `OUTROS-MODELOS.md` and the landing page in both languages. They lost
+  their bold labels, and the longest sentences were split. `test-kit.sh`
+  runs the check on them, so the CI does too.
+* Added: `check-prose.py` reads HTML pages as well as Markdown.
+* Changed: the kit's `AGENTS.md`, `user-level/AGENTS.global.md` and the
+  text for the chat apps follow the same style.
+
+## Changes in 2.0.0-alpha.1.10 (2026-12-12)
+
+* Added: `scripts/check-prose.py` checks the prose of the pages a change
+  touches, and of a pull request or commit message (`--stdin`). It fails
+  on the signs of AI text (stock and sales words, inflated claims, a
+  clause hung on the end of a sentence, "not X but Y", a dash or an arrow
+  as a connector, bold as a label, chat leftovers) and on the words the
+  glossary forbids. It measures passive voice, adverbs, nouns in -tion,
+  long sentences, long numbered steps, bold and flat rhythm, each with a
+  warning limit and a failure limit. `<!-- prose: ok: REASON -->` lets a
+  block through and is counted. `check-all.sh` and the CI run it; the CI
+  also reads the title and text of the pull request and its commit
+  messages.
+* Added: the glossary has a column "Never write"; the template's row
+  forbids `owner` and `dono` for the maker.
+* Changed: `docs/writing-style.md` is the one reference for writing, with
+  a section for each kind of problem the check names, and its limits.
+* Removed: the skill `humanizer`. The skill `fix-prose`, written for the
+  kit, shows how to rewrite each problem; an update lists the old folder
+  as stale.
+* Changed: the template's pages pass the check: no bold labels, and the
+  longest sentences split.
+
+## Changes in 2.0.0-alpha.1.9 (2026-12-12)
+
+* Changed: `main` (1.28.3) is merged into the 2.0 branch, for the first
+  prerelease: Ollama beside LM Studio and llama.cpp on every page.
+
+## Changes in 2.0.0-alpha.1.8 (2026-12-12)
+
+* Added: the kit of 2.0.0-alpha.1.7 measured on Nemotron 3 Ultra through
+  OpenRouter, in both profiles, on the maker's computer. Guided passed 11
+  of 12 tasks (21.6 million input tokens, US$12.22), frontier 10 of 12
+  (24.0 million, US$14.17). Both missed one run of task 3: the model
+  added the dependency that a decision forbids. Frontier also missed one
+  run of task 6 (the README did not give `python -m acme`). `docs/profiles.tsv`
+  gives Nemotron its own row, on guided and measured.
+
+## Changes in 2.0.0-alpha.1.7 (2026-12-12)
+
+* Added: the kit of 2.0.0-alpha.1.6 measured on Sonnet in both profiles.
+  Both passed every task, against 11 of 12 for guided before the cut;
+  the input tokens fell from 4.61 to 3.83 million (guided) and from 4.43
+  to 3.88 million (frontier). `docs/profiles.tsv` keeps Sonnet on guided,
+  now measured; Haiku has a row of its own, not measured.
+
+## Changes in 2.0.0-alpha.1.6 (2026-12-12)
+
+* Changed: `AGENTS.md` is rewritten around what must hold, each rule
+  with what proves it: who decides (rules 1 to 3), what must hold (4 to
+  12), writing and reporting (13 and 14), and where things are. It has
+  14 rules instead of 24 and about 40% of the words. A project that
+  cites a rule by number checks it: rule 3 is now rules 1 to 3, rule 1 is
+  4, rules 13 and 14 are 7, rules 19 to 22 are 11, and rule 23 is 12.
+* Changed: the moments table, the full ponytail ladder and the rules on
+  prioritizing and working lean move to `docs/guided.md`, which the
+  guided profile follows. In the frontier profile the skills apply by
+  their description. `ponytail.py context` and `run.py --off block:`
+  read the block there too.
+* Removed: the hooks that reminded of the Second Brain
+  (`brain.py nudge`) and gave every subagent the ponytail section
+  (`ponytail.py context`). The scripts keep both commands.
+
+## Changes in 2.0.0-alpha.1.5 (2026-12-12)
+
+* Added: six rounds of the evaluation on Sonnet at the commit 26a7ed1
+  (2.0.0-alpha.1.3), to choose what the frontier profile keeps: the
+  guided profile, the frontier profile, and the frontier profile without
+  each group of the cut (the hooks that remind, rules 2, 6 and 16, the
+  ponytail block, the procedure skills). Only the procedure skills were
+  missed: without them task 5 failed twice.
+
+## Changes in 2.0.0-alpha.1.4 (2026-12-11)
+
+* Removed: the skills `defer-work`, `record-decision` and
+  `capture-lesson`. The commands `scripts/kit.py defer`, `decide` and
+  `lesson` write those records, and now also print what follows from
+  each: the TODO that cites a backlog row and how the row closes, the
+  pages a decision changes and its line in the scope ledger, the proof
+  that a lesson's guard works. Rule 2 of `AGENTS.md` names the commands
+  at their moments, and the other skills point to them. `update-kit.py`
+  lists the old folders, and a maker who installed the skills in their
+  home folder deletes the three there.
+
+## Changes in 2.0.0-alpha.1.3 (2026-12-11)
+
+* Changed: the template calls the person who decides the maker, not the
+  owner: the rules, the pages and the skills, the placeholders
+  `{{MAKER}}` and `{{MAKER_LANGUAGE}}`, the keys `maker` and
+  `maker_language` of `docs/kit.toml`, and the options `--maker` and
+  `--maker-lang` of `init-project.sh`, `install.sh` and
+  `install-user.sh`. The old options still work, and `update-kit.py`
+  reads the old keys.
+* Changed: the skills `interview-owner` and `report-to-owner` are now
+  `interview-maker` and `report-to-maker`. `update-kit.py` lists the
+  old folders among the files not in the template: delete them.
+
+## Changes in 2.0.0-alpha.1.2 (2026-12-11)
+
+* Added: `docs/profiles.tsv`, the profile and the agent for each model,
+  by a pattern on its name. Until the evaluation measures them, Opus and
+  Fable get `frontier` and every other model `guided`.
+* Added: `install.sh --model NAME` (or its question at a terminal) picks
+  the profile from that table and names the agent for the case, with its
+  page of `OTHER-MODELS.md`; with no model, `guided`. `--profile` passes
+  through to `init-project.sh`. `INSTALL-AGENT.md` has the agent give its
+  own model.
+* Added: `status.py` says when the model of most of the last ten
+  sessions gets the other profile in the table.
+
+## Changes in 2.0.0-alpha.1.1 (2026-12-11)
+
+* Added: profiles. `docs/kit.toml` has `[kit] profile = "guided"` or
+  `"frontier"`, set by `init-project.sh --profile` (guided when not
+  given). Guided adds the eight steps of the new `docs/guided.md` at
+  every task, which rule 1 of `AGENTS.md` sends to and `status.py`
+  repeats when a session starts; frontier leaves the rules alone. The
+  scripts, the checks and the CI are the same in both.
+* Added: `tools/eval/run.py --profile` and the input `profile` of the
+  evaluation's workflow; the column `profile` of `results.tsv` now holds
+  it (`-` for a kit before 2.0). The tests of the evaluation's project go
+  in `scripts/project-checks.sh` when the kit has it.
+
+## Changes in 2.0.0-alpha.1 (2026-12-11)
+
+The first cut of 2.0, on the branch `v2`: what is the kit's and what is
+the project's, and an update of the kit by copying files.
+
+* Added: `docs/kit.toml`, written by `init-project.sh`, keeps the values
+  the template was filled with, and `init-project.sh --render --year`
+  fills a template again with them.
+* Added: `scripts/update-kit.py TEMPLATE` (`kit.py update`) copies the
+  kit's files over the project's and keeps what is the project's: the
+  block of `AGENTS.md` between the `project` markers, the lines the
+  project added to `.github/CODEOWNERS`, the files given once, and the
+  skills the project added. It lists the kit's files the
+  template no longer has, and deletes none. `update-from-template` uses
+  it.
+* Added: `scripts/project-checks.sh` and `.github/workflows/project.yml`
+  hold the checks of the project's language; `check-all.sh` runs the
+  script first. `start-project` and `capture-lesson` put the project's
+  checks and rules there and in the `project` block, never in a kit's
+  file. `check-evidence.py` and `status.py` look for the project's tests
+  there, and in `check-all.sh` for a project of 1.x.
+* Changed: `CONTRIBUTING.md`, `REUSE.toml` and `docs/engineering.md` come
+  once and are then the project's; the project adds skills of its own
+  instead of editing the kit's.
+* A project of 1.x has no `docs/kit.toml`: the migration comes with
+  2.0.0.
 ## Changes in 1.28.3 (2026-12-11)
 
 * Changed: Ollama stands beside LM Studio and llama.cpp wherever the kit

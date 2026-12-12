@@ -7,37 +7,45 @@
 #
 # Usage:
 #   ./init-project.sh --name "Acme" --summary "a tool that does X" \
-#       --owner "Ana" [--repo owner/acme] [--repo-lang English] \
-#       [--owner-lang "Brazilian Portuguese"] [--dashboard-lang pt-BR] \
+#       --maker "Ana" [--repo owner/acme] [--repo-lang English] \
+#       [--maker-lang "Brazilian Portuguese"] [--dashboard-lang pt-BR] \
 #       [--timezone America/Sao_Paulo] [--license MIT] \
-#       [--dashboard-url URL] [--tools all|claude,codex,pi,opencode,gemini,copilot,cursor] \
+#       [--dashboard-url URL] [--tools all|claude,codex,pi,opencode,antigravity,copilot,cursor] \
+#       [--profile guided|frontier] \
 #       [--copy] [--keep]
+#   ./init-project.sh --render --year 2026 ...   (scripts/update-kit.py)
 #
 # Values not given are asked for at a terminal, and otherwise take their
 # default: the name of the folder, the git user, the `origin` remote.
 # --copy copies the skills for each agent instead of linking them (use it
-# on Windows). Needs bash, sed and python3.
+# on Windows). The values are kept in docs/kit.toml, from which
+# scripts/update-kit.py fills a newer template the same way; --render fills
+# the files and sets up each agent's, and does nothing else. Needs bash,
+# sed and python3.
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
-NAME= SUMMARY= OWNER= REPO= REPO_LANG= OWNER_LANG= DASH_LANG= TZ_= LICENSE= DASH_URL= TOOLS=all COPY=0 KEEP=0
+NAME= SUMMARY= MAKER= REPO= REPO_LANG= MAKER_LANG= DASH_LANG= TZ_= LICENSE= DASH_URL= TOOLS=all COPY=0 KEEP=0 RENDER=0 YEAR= PROFILE=guided
 while [ $# -gt 0 ]; do
     case "$1" in
         --name) NAME=$2; shift 2 ;;
         --summary) SUMMARY=$2; shift 2 ;;
-        --owner) OWNER=$2; shift 2 ;;
+        --maker|--owner) MAKER=$2; shift 2 ;;
         --repo) REPO=$2; shift 2 ;;
         --repo-lang) REPO_LANG=$2; shift 2 ;;
-        --owner-lang) OWNER_LANG=$2; shift 2 ;;
+        --maker-lang|--owner-lang) MAKER_LANG=$2; shift 2 ;;
         --dashboard-lang) DASH_LANG=$2; shift 2 ;;
         --timezone) TZ_=$2; shift 2 ;;
         --license) LICENSE=$2; shift 2 ;;
         --dashboard-url) DASH_URL=$2; shift 2 ;;
         --tools) TOOLS=$2; shift 2 ;;
+        --profile) PROFILE=$2; shift 2 ;;
         --copy) COPY=1; shift ;;
         --keep) KEEP=1; shift ;;
-        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        --render) RENDER=1; KEEP=1; shift ;;
+        --year) YEAR=$2; shift 2 ;;
+        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -59,24 +67,24 @@ GIT_REPO=$(git remote get-url origin 2>/dev/null \
 
 ask NAME 'Project name' "$DIR_NAME"
 ask SUMMARY 'One-line summary (completes "NAME is ...")' 'a new project'
-ask OWNER 'Owner (who decides and approves)' "${GIT_USER:-the owner}"
+ask MAKER 'Maker (who decides and approves)' "${GIT_USER:-the maker}"
 ask REPO 'GitHub repository owner/name (empty for none)' "$GIT_REPO"
 ask REPO_LANG 'Language of the repository' 'English'
-ask OWNER_LANG 'Language of reports and dashboard' "$REPO_LANG"
+ask MAKER_LANG 'Language of reports and dashboard' "$REPO_LANG"
 ask DASH_LANG 'Dashboard language code (en or pt-BR)' 'en'
-ask TZ_ 'Time zone of the owner' 'UTC'
+ask TZ_ 'Time zone of the maker' 'UTC'
 ask LICENSE 'SPDX licence of the project' 'MIT'
 ask DASH_URL 'Address of a hosted copy of the dashboard (empty for none)' ''
 
 TODAY=$(date +%F)
-YEAR=$(date +%Y)
-[ -n "$DASH_URL" ] || DASH_URL='none yet (set it here when the owner creates one)'
+YEAR=${YEAR:-$(date +%Y)}
+[ -n "$DASH_URL" ] || DASH_URL='none yet (set it here when the maker creates one)'
 
 # Check the values before any file changes: a bad one found later would
 # leave the project half filled, with no placeholders left to run again on.
-python3 - "$DASH_LANG" "$TZ_" "$REPO" "$LICENSE" <<'PY'
+python3 - "$DASH_LANG" "$TZ_" "$REPO" "$LICENSE" "$PROFILE" <<'PY'
 import re, runpy, sys, zoneinfo
-lang, tz, repo, licence = sys.argv[1:]
+lang, tz, repo, licence, profile = sys.argv[1:]
 labels = runpy.run_path('scripts/dashboard.py')['LABELS']
 problems = []
 if lang not in labels:
@@ -89,16 +97,18 @@ if repo and not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/[A-Za-z0
     problems.append(f'--repo "{repo}" is not owner/name')
 if not re.fullmatch(r'[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*', licence):
     problems.append(f'--license "{licence}" is not an SPDX identifier such as MIT or Apache-2.0')
+if profile not in ('guided', 'frontier'):
+    problems.append(f'--profile must be guided or frontier, not "{profile}"')
 if problems:
     sys.exit('init-project.sh changed nothing:\n  ' + '\n  '.join(problems))
 PY
 
 # Replace the placeholders in every text file of the template.
-export NAME SUMMARY OWNER REPO REPO_LANG OWNER_LANG DASH_LANG TZ_ LICENSE DASH_URL TODAY YEAR
+export NAME SUMMARY MAKER REPO REPO_LANG MAKER_LANG DASH_LANG TZ_ LICENSE DASH_URL TODAY YEAR
 python3 - <<'PY'
 import os, pathlib
-subs = {'{{PROJECT_NAME}}': 'NAME', '{{PROJECT_SUMMARY}}': 'SUMMARY', '{{OWNER}}': 'OWNER',
-        '{{REPO}}': 'REPO', '{{REPO_LANGUAGE}}': 'REPO_LANG', '{{OWNER_LANGUAGE}}': 'OWNER_LANG',
+subs = {'{{PROJECT_NAME}}': 'NAME', '{{PROJECT_SUMMARY}}': 'SUMMARY', '{{MAKER}}': 'MAKER',
+        '{{REPO}}': 'REPO', '{{REPO_LANGUAGE}}': 'REPO_LANG', '{{MAKER_LANGUAGE}}': 'MAKER_LANG',
         '{{DASHBOARD_LANG}}': 'DASH_LANG', '{{TIMEZONE}}': 'TZ_', '{{LICENSE}}': 'LICENSE',
         '{{DASHBOARD_URL}}': 'DASH_URL', '{{TODAY}}': 'TODAY', '{{YEAR}}': 'YEAR'}
 skip = {'init-project.sh', 'TEMPLATE.md'}
@@ -116,6 +126,26 @@ for path in pathlib.Path('.').rglob('*'):
         path.write_text(new, encoding='utf-8')
 PY
 
+# Gemini CLI no longer serves the Google AI plans; Antigravity took its place.
+TOOLS=${TOOLS//gemini/antigravity}
+
+# The values, for the updates of the kit (scripts/update-kit.py).
+[ "$RENDER" = 1 ] || python3 - "$TOOLS" "$COPY" "$PROFILE" <<'PY'
+import json, os, sys
+keys = [('name', 'NAME'), ('summary', 'SUMMARY'), ('maker', 'MAKER'), ('repo', 'REPO'),
+        ('repo_language', 'REPO_LANG'), ('maker_language', 'MAKER_LANG'),
+        ('dashboard_language', 'DASH_LANG'), ('timezone', 'TZ_'), ('license', 'LICENSE'),
+        ('dashboard_url', 'DASH_URL'), ('year', 'YEAR')]
+lines = ['# The values init-project.sh filled in, read by scripts/update-kit.py to fill',
+         '# a newer version of the kit the same way. Edit a value here, and the next',
+         '# update of the kit takes it.', '', '[project]']
+lines += [f'{key} = {json.dumps(os.environ[var], ensure_ascii=False)}' for key, var in keys]
+lines += ['', '[kit]', '# guided: the steps of docs/guided.md at every task; frontier: the rules alone.',
+          f'profile = {json.dumps(sys.argv[3])}']
+lines += ['', '[agents]', f'tools = {json.dumps(sys.argv[1])}', f'copy_skills = {"true" if sys.argv[2] == "1" else "false"}']
+open('docs/kit.toml', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+PY
+
 # Give each agent the shared skills and a pointer to AGENTS.md.
 want() { [ "$TOOLS" = all ] || [[ ",$TOOLS," == *",$1,"* ]]; }
 link_skills() {  # link_skills DIR
@@ -131,9 +161,9 @@ link_skills() {  # link_skills DIR
 if ! want claude; then
     rm -f CLAUDE.md
 fi
-# Codex, Gemini CLI and Cursor find the skills in .agents/skills; Copilot
+# Codex, Antigravity and Cursor find the skills in .agents/skills; Copilot
 # finds them in .claude/skills. Each picks a skill by its description.
-if want codex || want gemini || want cursor; then link_skills .agents/skills; fi
+if want codex || want antigravity || want cursor; then link_skills .agents/skills; fi
 # Each agent gets the state report when a session starts (scripts/status.py),
 # as Claude Code does, so that the skill the state calls for runs unasked.
 if want codex; then                               # Codex reads AGENTS.md itself
@@ -158,16 +188,17 @@ fi
 # and its plugin (.opencode/plugins) does the same as Pi's extension.
 if want pi; then link_skills .pi/skills; else rm -rf .pi; fi
 want opencode || rm -rf .opencode
-if want gemini; then
-    mkdir -p .gemini
-    # Reads AGENTS.md, and refuses a pull request without a code review.
-    printf '%s\n' '{' '  "context": { "fileName": ["AGENTS.md"] },' '  "hooks": {' '    "SessionStart": [' \
-        '      { "hooks": [ { "type": "command", "timeout": 30000,' \
-        '          "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/status.py\" --hook gemini 2>/dev/null || true" } ] }' \
-        '    ],' '    "BeforeTool": [' \
-        '      { "matcher": "run_shell_command", "hooks": [ { "type": "command", "timeout": 30000,' \
-        '          "command": "f=\"$(git rev-parse --show-toplevel)/scripts/review.py\"; [ -f \"$f\" ] || exit 0; python3 \"$f\" gate" } ] }' \
-        '    ]' '  }' '}' > .gemini/settings.json
+if want antigravity; then                         # Antigravity reads AGENTS.md itself
+    # A hook that fails or prints no JSON stops the tool, so each one prints
+    # its JSON whatever happens; only the gate's "deny" refuses a pull request.
+    mkdir -p .agents
+    printf '%s\n' '{' '  "project-kit": {' '    "SessionStart": [' \
+        '      { "type": "command", "timeout": 30,' \
+        '        "command": "python3 \"$(git rev-parse --show-toplevel)/scripts/status.py\" --hook antigravity 2>/dev/null || echo {}" }' \
+        '    ],' '    "PreToolUse": [' \
+        '      { "matcher": "run_command", "hooks": [ { "type": "command", "timeout": 30,' \
+        '          "command": "f=\"$(git rev-parse --show-toplevel)/scripts/review.py\"; [ -f \"$f\" ] && python3 \"$f\" gate --format antigravity 2>/dev/null || echo \"{\\\"decision\\\": \\\"allow\\\"}\"" } ] }' \
+        '    ]' '  }' '}' > .agents/hooks.json
 fi
 if want copilot; then
     mkdir -p .github
@@ -200,12 +231,12 @@ fi
 
 # The automatic review decides whether a change may be merged, and a pull
 # request runs its own copy of the workflow: changes to it wait for the
-# owner's review (docs/kit.md, "The automatic review").
+# maker's review (docs/kit.md, "The automatic review").
 if [ -n "$REPO" ]; then
     mkdir -p .github
     printf '%s\n' \
         '# Changes to the workflows and to the automatic review need the review of the' \
-        '# owner, once "Require review from Code Owners" is on for main (docs/kit.md).' \
+        '# maker, once "Require review from Code Owners" is on for main (docs/kit.md).' \
         "/.github/ @${REPO%%/*}" \
         "/scripts/review-report.py @${REPO%%/*}" \
         "/scripts/review.py @${REPO%%/*}" \
@@ -218,11 +249,15 @@ else
     echo 'No GitHub repository given: write .github/CODEOWNERS when there is one (docs/kit.md).'
 fi
 
+# A render for an update of the kit stops here: the rest is done once.
+[ "$RENDER" = 0 ] || exit 0
+
 # Every agent, Pi included, and every person: a warning before a push whose
-# change has no code review recorded. An existing pre-push hook is kept.
+# change has no code review recorded; with no remote on GitHub, the checks,
+# which refuse the push while they fail. An existing pre-push hook is kept.
 if hooks=$(git rev-parse --git-path hooks 2>/dev/null) && [ ! -e "$hooks/pre-push" ]; then
     mkdir -p "$hooks"
-    printf '#!/bin/sh\n# Written by init-project.sh: warns, never blocks (scripts/review.py check).\npython3 scripts/review.py check || true\n' \
+    printf '#!/bin/sh\n# Written by init-project.sh (scripts/review.py check, docs/kit.md "Guarantees").\n# Only exit 3, the checks failing, refuses the push; an error of the hook lets it through.\npython3 scripts/review.py check; [ $? -ne 3 ]\n' \
         >"$hooks/pre-push"
     chmod +x "$hooks/pre-push"
 fi

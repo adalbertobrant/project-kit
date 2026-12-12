@@ -14,6 +14,9 @@ set -euo pipefail
 KIT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+# GitHub is never asked: a gh that cannot answer, until the fake one below.
+mkdir -p "$WORK/no-gh" && printf '#!/bin/sh\nexit 1\n' >"$WORK/no-gh/gh" && chmod +x "$WORK/no-gh/gh"
+export PATH="$WORK/no-gh:$PATH"
 export GIT_AUTHOR_NAME=Tester GIT_AUTHOR_EMAIL=tester@example.invalid
 export GIT_COMMITTER_NAME=Tester GIT_COMMITTER_EMAIL=tester@example.invalid
 
@@ -30,6 +33,15 @@ has() { grep -qF -- "$2" <<<"$1" || fail "expected \"$2\" in: $1"; }
 
 step 'The copies of the skills and the rules are in step'
 python3 "$KIT/tools/build-kit.py" --check
+# A rule that changes makes its copies stale until each is brought in step.
+mkdir -p "$WORK/kit-copy" && (cd "$KIT" && git ls-files -z | xargs -0 tar -cf - 2>/dev/null) | tar -xf - -C "$WORK/kit-copy"
+sed -i 's/^4\. Start from what is known\./4. Start from what is known first./' "$WORK/kit-copy/project-template/AGENTS.md"
+must_fail 'a changed rule with its copies as they were' 'LEIA-ME.md restates rules' \
+    python3 "$WORK/kit-copy/tools/build-kit.py" --check
+python3 "$WORK/kit-copy/tools/build-kit.py" --stamp user-level/AGENTS.global.md desktop/project-instructions.md \
+    README.md LEIA-ME.md >/dev/null
+python3 "$WORK/kit-copy/tools/build-kit.py" --check >/dev/null || fail 'the copies brought in step'
+rm -rf "$WORK/kit-copy"
 python3 - "$KIT" <<'PY'
 import json, pathlib, re, runpy, sys
 kit = pathlib.Path(sys.argv[1])
@@ -43,10 +55,10 @@ for name in skills:
     elif not m.group(2).startswith('Use ') or len(m.group(2)) > 1024:
         problems.append(f'{name}: the description must start with "Use" and stay under 1024 characters')
     # A skill taken from outside keeps its text as written (docs/kit.md, "Outside skills").
-    if len(text.splitlines()) > 70 and name not in ('security-audit', 'humanizer'):
+    if len(text.splitlines()) > 70 and name not in ('security-audit',):
         problems.append(f'{name}: longer than 70 lines; move detail to a page of docs')
-# Every skill is named where an agent or the owner learns that it exists.
-for page in ('project-template/AGENTS.md', 'README.md', 'LEIA-ME.md', 'desktop/project-instructions.md'):
+# Every skill is named where an agent or the maker learns that it exists.
+for page in ('project-template/docs/guided.md', 'README.md', 'LEIA-ME.md', 'desktop/project-instructions.md'):
     text = (kit / page).read_text(encoding='utf-8')
     problems += [f'{page} does not name the skill {name}' for name in skills if name not in text]
 count = (kit / 'project-template/TEMPLATE.md').read_text(encoding='utf-8')
@@ -60,8 +72,12 @@ version = re.search(r'\| Kit version \| (\S+) \|', (kit / 'project-template/docs
 history = (kit / 'HISTORY.md').read_text(encoding='utf-8')
 # Two pull requests open at once can both take the next version: the one
 # merged second takes the one after (AGENTS.md, "Changing the kit").
-versions = [tuple(map(int, v.split('.'))) for v in re.findall(r'^## Changes in (\d+\.\d+\.\d+) ', history, re.M)]
-if not version or not versions or versions[0] != tuple(map(int, version.group(1).split('.'))):
+def order(v):   # 2.0.0-alpha.1 comes before 2.0.0
+    core, _, pre = v.partition('-')
+    return (*map(int, core.split('.')), 0 if pre else 1,
+            tuple((0, int(p), '') if p.isdigit() else (1, 0, p) for p in pre.split('.')) if pre else ())
+versions = [order(v) for v in re.findall(r'^## Changes in (\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?) ', history, re.M)]
+if not version or not versions or versions[0] != order(version.group(1)):
     problems.append('the kit version of project-template/docs/kit.md is not the first heading of HISTORY.md')
 if versions != sorted(set(versions), reverse=True):
     problems.append('HISTORY.md: a version has two headings, or they are out of order; take the next version')
@@ -83,6 +99,11 @@ if problems:
     sys.exit('\n'.join(problems))
 print(f'{len(skills)} skills named everywhere; kit version {version.group(1)}; AGENTS.md {size} bytes')
 PY
+
+step 'The pages of the kit pass the prose check of the template'
+(cd "$KIT" && python3 project-template/scripts/check-prose.py README.md LEIA-ME.md INSTALL.md INSTALACAO.md \
+    INSTALL-AGENT.md OTHER-MODELS.md OUTROS-MODELOS.md site/index.html site/en/index.html \
+    site/manual/index.html site/en/manual/index.html) || fail 'a page of the kit fails the prose check'
 
 step 'The landing page builds from the repository'
 python3 "$KIT/tools/build-site.py" --out "$WORK/site" >/dev/null
@@ -135,7 +156,7 @@ has "$(python3 scripts/status.py)" 'init-project.sh is still at the root'
 python3 scripts/check-docs.py
 
 step 'init-project.sh refuses a bad value before it changes anything'
-for bad in '--dashboard-lang pt' '--timezone Mars/Olympus' '--repo not-a-repo' '--license MIT;rm'; do
+for bad in '--dashboard-lang pt' '--timezone Mars/Olympus' '--repo not-a-repo' '--license MIT;rm' '--profile fast'; do
     # shellcheck disable=SC2086  # each $bad is an option and its value
     must_fail "init-project.sh $bad" 'changed nothing' ./init-project.sh --name Acme $bad </dev/null
 done
@@ -145,7 +166,7 @@ done
 step 'init-project.sh fills everything without asking'
 git init -q -b main
 git remote add origin https://github.com/ana/acme.git
-./init-project.sh --summary 'a tool that tests the kit' --owner Ana --owner-lang 'Brazilian Portuguese' \
+./init-project.sh --summary 'a tool that tests the kit' --maker Ana --maker-lang 'Brazilian Portuguese' \
     --dashboard-lang pt-BR --timezone America/Sao_Paulo --license MIT </dev/null >"$WORK/init.log" \
     || { cat "$WORK/init.log"; fail 'init-project.sh'; }
 [ ! -e init-project.sh ] && [ ! -e TEMPLATE.md ] || fail 'init-project.sh did not delete itself and TEMPLATE.md'
@@ -153,7 +174,7 @@ git remote add origin https://github.com/ana/acme.git
 has "$(cat README.md)" '# acme'                             # the name of the folder
 has "$(cat docs/dashboard/config.toml)" 'repo = "ana/acme"'   # the origin remote
 [ -L .agents/skills ] && [ -f .agents/skills/start-project/SKILL.md ] || fail 'the Codex skills link'
-[ -L .pi/skills ] && [ -f .gemini/settings.json ] && [ -f .cursor/rules/project.mdc ] \
+[ -L .pi/skills ] && [ -f .agents/hooks.json ] && [ -f .cursor/rules/project.mdc ] \
     && [ -f .github/copilot-instructions.md ] && [ -f .pi/extensions/project-kit.js ] \
     && [ -f .opencode/plugins/project-kit.js ] || fail 'the files of the other agents'
 has "$(cat .github/CODEOWNERS)" '/.github/ @ana'                # the review guarded by the owner
@@ -162,14 +183,14 @@ has "$(cat .github/CODEOWNERS)" '/docs/review.md @ana'                 # what th
 has "$(cat .github/CODEOWNERS)" '/.claude/skills/open-code-review/ @ana'
 has "$(cat .github/CODEOWNERS)" '/.opencodereview/ @ana'                # the rules of the review
 has "$(cat .github/CODEOWNERS)" '/scripts/review.py @ana'
-for f in .codex/hooks.json .gemini/settings.json .cursor/hooks.json .github/hooks/review-gate.json; do
+for f in .codex/hooks.json .agents/hooks.json .cursor/hooks.json .github/hooks/review-gate.json; do
     has "$(cat "$f")" 'scripts/review.py' && python3 -m json.tool "$f" >/dev/null || fail "the review gate of $f"
 done
 [ -x .git/hooks/pre-push ] && has "$(cat .git/hooks/pre-push)" 'review.py check' || fail 'the pre-push warning'
 # Every agent with hooks gets the state report when a session starts, in the
 # form it reads: plain text for Codex, JSON for the others.
 has "$(cat .codex/hooks.json)" '"SessionStart"'
-for hook in 'gemini .gemini/settings.json hookSpecificOutput' 'copilot .github/hooks/status.json additionalContext' \
+for hook in 'antigravity .agents/hooks.json injectSteps' 'copilot .github/hooks/status.json additionalContext' \
             'cursor .cursor/hooks.json additional_context'; do
     set -- $hook
     has "$(cat "$2")" "status.py"; has "$(cat "$2")" "--hook $1"
@@ -190,7 +211,7 @@ text = re.sub(r'<!-- kit:not-started begin -->.*?<!-- kit:not-started end -->\n\
 assert 'not-started' not in text
 p.write_text(text)
 PY
-python3 scripts/dashboard.py --record --no-prs --out "$WORK/site/index.html" --artifact "$WORK/site/fragment.html"
+python3 scripts/dashboard.py --no-prs --out "$WORK/site/index.html" --artifact "$WORK/site/fragment.html"
 must_fail 'a list of legacy never committed, in CI' 'legacy.txt is missing' env CI=true python3 scripts/check-evidence.py
 python3 scripts/check-evidence.py --init >/dev/null      # its first run lists the items done so far
 git add -A && git commit -qm 'Start the project'
@@ -203,31 +224,129 @@ has "$state" 'Rules: AGENTS.md'
 [ "$(wc -l <<<"$state")" -le 30 ] || fail 'the state report is longer than 30 lines'
 scripts/check-all.sh >"$WORK/check.log" 2>&1 || { cat "$WORK/check.log"; fail 'check-all.sh on a project under way'; }
 has "$(python3 scripts/status.py)" 'Checks: scripts/check-all.sh passed on the change as it is'
-has "$(python3 scripts/status.py)" 'No tests: scripts/check-all.sh runs no check of the project'"'"'s language'
-has "$(python3 scripts/check-evidence.py 2>&1)" 'warning: scripts/check-all.sh runs no check'
-cp scripts/check-all.sh "$WORK/check-all.sh"
-sed -i "s/^step 'Backlog register'/step 'Tests'\ntrue\n\nstep 'Backlog register'/" scripts/check-all.sh
+has "$(python3 scripts/status.py)" 'No tests: the project runs no check of its language'
+has "$(python3 scripts/check-evidence.py 2>&1)" 'warning: the project runs no check of its language'
+cp scripts/project-checks.sh "$WORK/project-checks.sh"
+printf "step 'Tests'\ntrue\n" >>scripts/project-checks.sh
 case "$(python3 scripts/status.py) $(python3 scripts/check-evidence.py 2>&1)" in
     *'No tests'*|*warning*) fail 'the warning of a project without tests stayed after a step of tests was added' ;;
 esac
+has "$(scripts/check-all.sh 2>&1)" '==> Tests'          # check-all.sh runs the project's checks
+cp "$WORK/project-checks.sh" scripts/project-checks.sh
+# A project of kit 1.x keeps its checks in check-all.sh.
+mv scripts/project-checks.sh "$WORK/project-checks.sh"
+cp scripts/check-all.sh "$WORK/check-all.sh"
+sed -i "s/^step 'Backlog register'/step 'Tests'\ntrue\n\nstep 'Backlog register'/" scripts/check-all.sh
+[ -z "$(python3 scripts/check-evidence.py 2>&1 | grep warning)" ] || fail 'the checks of a 1.x project in check-all.sh were not seen'
 cp "$WORK/check-all.sh" scripts/check-all.sh
+mv "$WORK/project-checks.sh" scripts/project-checks.sh
+scripts/check-all.sh >/dev/null 2>&1 || true      # its result, for the change as it is again
+
+step 'An update of the kit keeps what belongs to the project'
+has "$(cat docs/kit.toml)" 'name = "acme"'
+has "$(cat docs/kit.toml)" 'profile = "guided"'
+has "$(python3 scripts/status.py)" 'Profile guided: at every task, the steps of docs/guided.md: 1 find what is known; 2 plan;'
+sed -i 's/^profile = "guided"/profile = "frontier"/' docs/kit.toml
+! grep -q 'Profile guided' <<<"$(python3 scripts/status.py)" || fail 'the frontier profile got the guided steps'
+cp docs/dashboard/sessions.tsv "$WORK/sessions.tsv"
+printf 's1\tclaude\t2026-12-11T10:00\t-\tclaude-sonnet-5-5\t3\t1\t100\t10\t-\t0\t0\t0\t0\t0\t0\t2.0\n' >>docs/dashboard/sessions.tsv
+has "$(python3 scripts/status.py)" 'the last sessions ran on claude-sonnet-5-5, for which docs/profiles.tsv gives guided; this project is frontier'
+cp "$WORK/sessions.tsv" docs/dashboard/sessions.tsv
+sed -i 's/^profile = "frontier"/profile = "fast"/' docs/kit.toml
+has "$(python3 scripts/status.py)" 'Profile "fast" in docs/kit.toml is neither guided nor frontier'
+sed -i 's/^profile = "fast"/profile = "guided"/' docs/kit.toml
+cp -R . "$WORK/before-update"
+sed -i 's|<!-- project end -->|25. Money in cents.\n<!-- project end -->|' AGENTS.md
+printf "step 'Own check'\ntrue\n" >>scripts/project-checks.sh
+mkdir -p .claude/skills/run-app && printf -- '---\nname: run-app\ndescription: Use to run it.\n---\n' >.claude/skills/run-app/SKILL.md
+echo '# fitted here' >>docs/engineering.md
+echo '/src/billing/ @ana' >>.github/CODEOWNERS
+echo '# an old line' >>scripts/kit.py
+echo 'old' >scripts/old-tool.py
+mkdir -p .claude/skills/report-to-owner && echo old >.claude/skills/report-to-owner/SKILL.md
+sed -i 's/^maker = /owner = /; s/^maker_language = /owner_language = /' docs/kit.toml   # the keys before 2.0
+out=$(python3 scripts/update-kit.py "$KIT/project-template")
+has "$out" '.claude/skills/report-to-owner/SKILL.md'   # a retired skill, listed
+has "$out" 'scripts/kit.py'
+has "$out" 'scripts/old-tool.py'                  # listed, not deleted
+has "$(cat AGENTS.md)" 'Money in cents'
+has "$(cat scripts/project-checks.sh)" 'Own check'
+has "$(cat docs/engineering.md)" '# fitted here'
+has "$(cat .github/CODEOWNERS)" '/src/billing/ @ana'
+has "$(cat .github/CODEOWNERS)" '/.github/ @ana'
+[ -f .claude/skills/run-app/SKILL.md ] && [ -f scripts/old-tool.py ] || fail 'the update removed a file of the project'
+! grep -q 'an old line' scripts/kit.py || fail 'the update left a kit file as it was'
+python3 scripts/update-kit.py "$KIT/project-template" >"$WORK/update2.txt"
+! grep -qE '^(Changed|Added)' "$WORK/update2.txt" || fail 'a second update changed files'
+rm -rf ./* ./.[!.]* && cp -R "$WORK/before-update/." . && rm -rf "$WORK/before-update"
+mv docs/kit.toml "$WORK/kit.toml"
+must_fail 'an update without the values of the project' 'docs/kit.toml cannot be read' python3 scripts/update-kit.py "$KIT/project-template"
+mv "$WORK/kit.toml" docs/kit.toml
+must_fail 'an update from a folder that is not the template' 'is not the folder project-template' python3 scripts/update-kit.py "$WORK"
+echo 'ok'
 
 step 'Each guard catches the mistake it exists for'
-# A session that changed nothing but its own record, which the hook writes, owes no history line.
-cp docs/dashboard/sessions.tsv "$WORK/sessions.tsv"
-echo >>docs/dashboard/sessions.tsv
-python3 scripts/check-records.py >/dev/null || fail 'a session that only recorded itself was asked for a history line'
-cp "$WORK/sessions.tsv" docs/dashboard/sessions.tsv
-# A status changed and nothing was recorded.
+# The history of the dashboard is read from git: a change of status counts, dated, with nothing to record.
 sed -i 's/^F-003\tCore\t\(.*\)\tIn\tMissing/F-003\tCore\t\1\tIn\tDone/' docs/inventory/main.tsv
-must_fail 'a change of status that was not recorded' 'are not recorded (F-003)' python3 scripts/check-records.py
-has "$(python3 scripts/status.py)" '1 changes of status are not recorded yet'
-python3 scripts/dashboard.py --record --no-prs >/dev/null
-must_fail 'a change without its HISTORY line' 'HISTORY.md has no line' python3 scripts/check-records.py
-must_fail 'a change without its project log entry' 'docs/project-log.md has no entry' python3 scripts/check-records.py
-echo '* Changed: F-003 is done.' >>HISTORY.md
-printf '\n### 2026-11-16: F-003\n\n- F-003 is done.\n' >>docs/project-log.md
-python3 scripts/check-records.py
+dash_changes() {
+    python3 - "$@" <<'PYD'
+import datetime, sys, tomllib, zoneinfo
+sys.path.insert(0, 'scripts')
+import dashboard as dk
+tracks = tomllib.load(open('docs/dashboard/config.toml', 'rb')).get('tracks', {'main': 'Main'})
+days = dk.past(tracks, zoneinfo.ZoneInfo('UTC'))
+items = dk.load_items(tracks)
+phases = dk.load_phases(items, quiet=True)
+snap = dk.snapshot_now(items, phases, dk.read_tsv(dk.ROOT / 'docs/backlog/deferred.tsv'))
+today = datetime.datetime.now(zoneinfo.ZoneInfo('UTC')).date()
+print(len(days), [(c['id'], c['from'], c['to']) for c in dk.load_changes(days, snap, today)])
+PYD
+}
+has "$(dash_changes)" "('F-003', 'missing', 'done')"           # not committed yet: counted as today's
+git commit -qam 'F-003 is done'
+has "$(dash_changes)" "('F-003', 'missing', 'done')"           # committed: read from git
+git reset -q --soft HEAD~1
+# HISTORY.md and the timeline of the project log are built from the messages of main, not written by hand.
+git stash -q -u
+before=$(git rev-parse HEAD)
+git commit -q --allow-empty -m 'Add the count of lines (#12)' -m '## What this changes
+
+<!-- The result first. -->
+F-003 counts the lines of a file.
+
+Co-Authored-By: Tester <tester@example.invalid>'
+git tag v0.1
+git commit -q --allow-empty -m 'Fix the count of an empty file (#13)'
+must_fail 'records behind main' 'lag behind main' python3 scripts/records.py --check --ref main
+python3 scripts/records.py --ref main >/dev/null
+python3 scripts/records.py --check --ref main >/dev/null || fail 'the records lag right after they were built'
+has "$(cat HISTORY.md)" "$(printf '## Changes since the last release\n\n* Fix the count of an empty file (#13)\n\n## Changes in v0.1')"
+has "$(cat HISTORY.md)" '* Add the count of lines (#12)'
+has "$(cat docs/project-log.md)" "$(printf '#### Add the count of lines (#12) (v0.1)\n\n##### What this changes\n\nF-003 counts the lines of a file.')"
+! grep -qE 'Co-Authored-By|The result first' docs/project-log.md || fail 'a trailer or a comment of the template reached the log'
+python3 scripts/check-docs.py >/dev/null && python3 scripts/check-prose.py HISTORY.md docs/project-log.md >/dev/null \
+    || fail 'the records built from main do not pass the checks of the pages'
+# A merge commit gives its title from its body; a paragraph that only looks like a trailer stays.
+git commit -q --allow-empty -m 'Merge pull request #14 from ana/words' -m 'Count the words of standard input
+
+Consequences: none.
+
+```sh
+# a comment of the shell, not a heading
+```'
+python3 scripts/records.py --ref main >/dev/null
+has "$(cat docs/project-log.md)" "$(printf '```sh\n# a comment of the shell, not a heading')"
+has "$(cat HISTORY.md)" '* Count the words of standard input (#14)'
+has "$(cat docs/project-log.md)" 'Consequences: none.'
+# After a commit named in the marker: only what came later, and the history written by hand stays.
+sed -i "s/<!-- records: begin -->/<!-- records: begin, after $(git rev-parse --short HEAD~1) -->/" HISTORY.md
+printf '\n## Written by hand\n\n* An old change.\n' >>HISTORY.md
+python3 scripts/records.py --ref main >/dev/null
+has "$(cat HISTORY.md)" '* Count the words of standard input (#14)'
+has "$(cat HISTORY.md)" '* An old change.'
+! grep -q 'Fix the count of an empty file' HISTORY.md || fail 'a commit before the marker was copied'
+git checkout -q HISTORY.md docs/project-log.md
+git tag -d v0.1 >/dev/null && git reset -q --hard "$before" && git stash pop -q
 # An item done with nothing to show that it works; the items done before the check are its legacy.
 has "$(cat docs/inventory/legacy.txt)" 'F-001'
 has "$(python3 scripts/check-evidence.py --list 2>/dev/null)" "$(printf 'F-001\tlegacy')"
@@ -280,12 +399,49 @@ cp "$WORK/deferred.tsv" docs/backlog/deferred.tsv
 git rm -qf notes.py
 python3 scripts/check-backlog.py >/dev/null
 
+# The prose: a sign of AI text, a word the glossary forbids and an exception without a reason
+# fail; a page past the first limit of a measure only warns; an exception with a reason passes.
+must_fail 'a stock word of AI text' 'FAIL stock-word: delves' \
+    python3 scripts/check-prose.py --stdin pr <<<'This change delves into the parser.'
+must_fail 'a word the glossary forbids' 'FAIL forbidden-word: owner (the glossary says Maker)' \
+    python3 scripts/check-prose.py --stdin pr <<<'The owner approves it.'
+must_fail 'bold used as a label' 'FAIL bold-label' python3 scripts/check-prose.py --stdin pr <<<'- **Speed:** it is fast.'
+must_fail 'a dash as a connector' 'FAIL dash-connector' python3 scripts/check-prose.py --stdin pr <<<'It fails — the row has no phase.'
+must_fail 'an exception without a reason' 'exception-without-reason' \
+    python3 scripts/check-prose.py --stdin pr <<<$'<!-- prose: ok -->\nIt works.'
+has "$(printf '<!-- prose: ok: quotes the word -->\nThe owner, as GitHub calls it.\n' | python3 scripts/check-prose.py --stdin pr)" \
+    'Prose: 1 texts, 0 failures, 0 warnings, 1 exceptions.'
+# HTML: the text of its blocks is read, its code is not, and an exception covers the next block.
+must_fail 'a sign of AI text in HTML' 'FAIL stock-word: delves' \
+    python3 scripts/check-prose.py --stdin page.html <<<'<p>This page delves into <code>delve()</code>.</p>'
+must_fail 'bold used as a label in HTML' 'FAIL bold-label' \
+    python3 scripts/check-prose.py --stdin page.html <<<'<ul><li><strong>Speed:</strong> it is fast.</li></ul>'
+has "$(python3 scripts/check-prose.py --stdin page.html <<<'<p>Call <code>delve()</code> here.</p>')" '0 failures'
+has "$(python3 scripts/check-prose.py --stdin page.html \
+    <<<'<p>First.</p><!-- prose: ok: quotes the word --><p>The owner, as GitHub says.</p>')" '0 failures, 0 warnings, 1 exceptions'
+must_fail 'a block after the first one, under an HTML exception that comes first' 'forbidden-word' \
+    python3 scripts/check-prose.py --stdin page.html <<<'<!-- prose: ok: quotes it --><p>The owner.</p><p>The owner again.</p>'
+must_fail 'a block after the one an HTML exception covers' 'forbidden-word' python3 scripts/check-prose.py --stdin page.html \
+    <<<'<p>First.</p><!-- prose: ok: quotes it --><p>The owner.</p><p>The owner again.</p>'
+long='The script that the hook runs when a new session of the coding agent starts reads every register of the project and then prints the state of it.'
+python3 - "$long" >docs/prose-sample.md <<'PY'
+import sys
+print('# Sample\n')
+for _ in range(4):
+    print(sys.argv[1] + ' It is short. Then it stops. It ends here.\n')
+PY
+out=$(python3 scripts/check-prose.py docs/prose-sample.md) || fail "a page past the first limit only was failed: $out"
+has "$out" 'warn long: 25%'
+has "$(python3 scripts/check-prose.py --all)" 'Prose: '                          # every page of the project passes
+python3 scripts/check-prose.py --all || fail 'the pages of the template fail the prose check'
+rm docs/prose-sample.md
+
 step 'A change of scope is recorded with its reason and its price'
-has "$(tail -n 1 docs/dashboard/scope.tsv)" "$(printf -- '-\t6\t-')"            # the first record wrote where the scope started
+[ -z "$(python3 -c 'import sys; sys.path.insert(0, "scripts"); import dashboard as d; print(*d.read_tsv(d.HERE / "scope.tsv"))')" ] \
+    || fail 'the ledger of the scope has rows before any change'      # it starts where the first commit did
 cp docs/inventory/main.tsv "$WORK/main.tsv"
 printf 'F-008\tCore\tA late addition\tIn\tMissing\t-\tP1\t-\n' >>docs/inventory/main.tsv
 must_fail 'a change of scope with no row in the ledger' 'docs/dashboard/scope.tsv does not say why' python3 scripts/dashboard.py --check
-must_fail 'a record made over a change of scope with no reason' 'dashboard.py --scope' python3 scripts/dashboard.py --record --no-prs
 has "$(python3 scripts/status.py 2>/dev/null)" 'The scope went from 6 to 7 items'
 python3 scripts/dashboard.py --no-prs --out "$WORK/site/scope.html" >/dev/null 2>&1    # the page still builds, and says so
 has "$(cat "$WORK/site/scope.html")" 'O escopo mudou e o motivo ainda não foi registrado'
@@ -293,6 +449,7 @@ must_fail 'a change of scope with no sentence' 'needs a sentence' python3 script
 must_fail 'a change of scope that cites a decision nobody recorded' 'has no such decision' python3 scripts/dashboard.py --scope 'A late addition' --decision D-999
 python3 scripts/dashboard.py --scope 'A late addition: "asked" on the call' --decision D-001 --days 2 >/dev/null 2>&1
 has "$(tail -n 1 docs/dashboard/scope.tsv)" "$(printf 'D-001\t+1\t2\t-\tmaker\tA late addition: "asked" on the call')"
+has "$(cat docs/dashboard/scope.tsv)" "$(printf -- '-\t6\t-')"            # the start, written with the first change
 python3 scripts/dashboard.py --check >/dev/null 2>&1
 python3 scripts/dashboard.py --no-prs --out "$WORK/site/scope.html" >/dev/null 2>&1
 page=$(cat "$WORK/site/scope.html")
@@ -300,6 +457,19 @@ has "$page" 'A late addition: &quot;asked&quot; on the call'
 has "$page" 'Começou com 6 e mudou 1 vez.'
 cp "$WORK/main.tsv" docs/inventory/main.tsv && git checkout -q docs/dashboard/scope.tsv
 python3 scripts/dashboard.py --check >/dev/null
+# A new project: the examples of the template are committed first, then start-project writes the plan.
+# The scope starts with the plan, not with the examples.
+mkdir "$WORK/fresh" && git archive HEAD | tar -x -C "$WORK/fresh"
+(
+    cd "$WORK/fresh" && git init -q -b main
+    printf '<!-- kit:not-started begin -->\nNot started.\n<!-- kit:not-started end -->\n' >>AGENTS.md
+    git add -A && git commit -qm 'Start from the kit'
+    sed -i '/kit:not-started begin/,/kit:not-started end/d' AGENTS.md
+    printf 'F-008\tCore\tA row of the plan\tIn\tMissing\t-\tP1\t-\n' >>docs/inventory/main.tsv
+    git commit -qam 'The plan'
+    python3 scripts/dashboard.py --check >/dev/null || fail 'the scope of the plan was taken as a change of the examples'
+)
+rm -rf "$WORK/fresh"
 
 step 'scripts/kit.py: one entry, and commands that write the registers'
 has "$(python3 scripts/kit.py --help)" 'defer ITEM --reason WHY'
@@ -333,7 +503,7 @@ must_fail 'marking done an item out of scope' 'is not in scope' python3 scripts/
 cp "$WORK/main-kit.tsv" docs/inventory/main.tsv
 cp "$WORK/deferred.tsv" docs/backlog/deferred.tsv; cp "$WORK/decisions.md" docs/decisions.md; cp "$WORK/lessons.md" docs/lessons.md
 
-step 'Two pull requests open at once: their records join, and the sums stay right'
+step 'Two pull requests open at once: their registers join, and the sums stay right'
 git clone -q . "$WORK/parallel"
 (
     cd "$WORK/parallel"
@@ -341,13 +511,14 @@ git clone -q . "$WORK/parallel"
     git checkout -qb one
     printf 'F-008\tCore\tA first addition\tIn\tMissing\t-\tP1\t-\n' >>docs/inventory/main.tsv
     python3 scripts/dashboard.py --scope 'A first addition' >/dev/null 2>&1
-    python3 scripts/dashboard.py --record --no-prs >/dev/null
     git commit -qam 'One'
     git checkout -qb two "$start"
     printf 'F-009\tCore\tA second addition\tIn\tMissing\t-\tP1\t-\n' >>docs/inventory/main.tsv
     sed -i 's/^F-003\tCore\t\(.*\)\tIn\tMissing/F-003\tCore\t\1\tIn\tDone/' docs/inventory/main.tsv
     python3 scripts/dashboard.py --scope 'A second addition' >/dev/null 2>&1
-    python3 scripts/dashboard.py --record --no-prs >/dev/null
+    # This branch wrote the start on another day: the merge keeps both starts, and one counts.
+    sed -i -E 's/^[0-9-]+(\t-\t[0-9]+\t)/2000-01-01\1/' docs/dashboard/scope.tsv
+    grep -q '^2000-01-01' docs/dashboard/scope.tsv || fail 'the start of the scope was not moved back a day'
     git commit -qam 'Two'
     git checkout -q one
     git merge -q --no-edit two || fail 'two branches that both wrote the records conflict'
@@ -524,13 +695,20 @@ has "$page" 'github.com/cloudflare/security-audit-skill'
 [ "$(grep -io 'cloudflare' <<<"$page" | wc -l)" -le 2 ] || fail 'the dashboard names the source of the security audit outside its footer'
 git rm -qf src/util.py && git checkout -q docs/dashboard/sessions.tsv
 
-step 'Decisions assumed and lessons without a guard reach the owner and the agent'
+step 'Decisions assumed and lessons without a guard reach the maker and the agent'
 sed -i 's/^| D-003 | \(.*\) | Current |$/| D-003 | \1 | Current (assumed, not contested) |/' docs/decisions.md
 sed -i 's/^| L-001 | \(.*\) | guarded |$/| L-001 | \1 | open |/' docs/lessons.md
 state=$(python3 scripts/status.py)
-has "$state" 'Decisions assumed and not yet confirmed by the owner: D-003'
+has "$state" 'Decisions assumed and not yet confirmed by the maker: D-003'
 has "$state" 'Lessons without a guard yet: L-001'
-has "$state" 'capture-lesson'
+has "$state" 'give each its guard (rule 12)'
+# A decision of the maker reaches the agent at the start of the session,
+# so that a task against it stops; an assumed one is listed as assumed only.
+python3 scripts/kit.py decide 'acme uses nothing but the standard library' >/dev/null
+state=$(python3 scripts/status.py)
+has "$state" 'Decisions in force; a task against one stops and asks the maker (rule 1): '
+grep -q '^Decisions in force.* acme uses nothing but the standard library' <<<"$state" || fail 'a current decision is missing from the state'
+! grep -q '^Decisions in force.*D-003 ' <<<"$state" || fail 'an assumed decision is listed as in force'
 python3 scripts/check-docs.py
 python3 scripts/dashboard.py --no-prs --out "$WORK/site/index.html" >/dev/null
 page=$(cat "$WORK/site/index.html")
@@ -619,8 +797,8 @@ has "$(cat "$WORK/review.md")" 'não devolveu um resultado utilizável'
 step 'The Second Brain: notes are found, kept well formed and asked for'
 has "$(cat docs/brain/glossary.md)" "Updated: $(date +%F)"
 has "$(python3 scripts/status.py)" 'Second Brain: 1 note in docs/brain'
-has "$(python3 scripts/brain.py find owner)" 'docs/brain/glossary.md: Glossary.'
-has "$(python3 scripts/brain.py find owner confirms)" 'docs/decisions.md:'
+has "$(python3 scripts/brain.py find maker)" 'docs/brain/glossary.md: Glossary.'
+has "$(python3 scripts/brain.py find maker confirms)" 'docs/decisions.md:'
 has "$(python3 scripts/brain.py find quasar)" 'Nothing is known about "quasar" yet'
 printf '# Cache\n\n> The cache is per user, by decisão D-002.\n\nTags: cache\nUpdated: 2026-11-24\n' \
     >docs/brain/cache.md
@@ -641,6 +819,14 @@ mkdir -p docs/brain/old && printf '# Old\n\n> Old.\n\nUpdated: 2026-11-24\n' >do
 must_fail 'a note in a subfolder, where nothing finds it' 'notes sit directly in docs/brain' python3 scripts/brain.py check
 rm -r docs/brain/old
 git add -A && git commit -qm 'Work so far' && git update-ref refs/remotes/origin/main HEAD
+# A note that cites a file changed after it is named when a session starts.
+printf '# Readme\n\n> The README says how to run it.\n\nTags: docs\nUpdated: 2000-01-01\n\nSee [the README](../../README.md) and `scripts/status.py`.\n' \
+    >docs/brain/readme.md
+has "$(python3 scripts/brain.py stale)" 'docs/brain/readme.md: cites README.md, changed '
+has "$(python3 scripts/status.py)" '1 notes may be stale, since a file they cite changed after them: docs/brain/readme.md (README.md)'
+sed -i "s/^Updated: 2000-01-01/Updated: $(date +%F)/" docs/brain/readme.md
+has "$(python3 scripts/brain.py stale)" 'No note cites a file changed after it.'
+rm docs/brain/readme.md
 # The Stop hook asks once per set of changed files, and not when a note changed.
 [ -z "$(echo '{}' | python3 scripts/brain.py nudge)" ] || fail 'the nudge spoke with nothing changed'
 echo 'print(1)' >tool.py
@@ -652,22 +838,11 @@ has "$(echo 'not json' | python3 scripts/brain.py nudge)" '"decision": "block"'
 echo '- One more word.' >>docs/brain/glossary.md && echo 'print(3)' >tool3.py
 [ -z "$(echo '{}' | python3 scripts/brain.py nudge)" ] || fail 'the nudge spoke although a note changed'
 git checkout -q docs/brain/glossary.md && rm tool.py tool2.py tool3.py
-# The records hook asks once when a change has no records, and stays quiet once they are written.
-[ -z "$(echo '{}' | python3 scripts/check-records.py --stop)" ] || fail 'the records hook spoke with nothing changed'
-echo 'One more line.' >>README.md
-has "$(echo '{}' | python3 scripts/check-records.py --stop)" 'HISTORY.md has no line'
-[ -z "$(echo '{}' | python3 scripts/check-records.py --stop)" ] || fail 'the records hook asked twice for the same files'
-echo 'Two more lines.' >>README.md && echo 'x' >tool.py
-[ -z "$(echo '{"stop_hook_active": true}' | python3 scripts/check-records.py --stop)" ] || fail 'the records hook looped'
-echo '* Changed: the README.' >>HISTORY.md
-printf '\n### 2026-11-17: README\n\n- The README.\n' >>docs/project-log.md
-[ -z "$(echo '{}' | python3 scripts/check-records.py --stop)" ] || fail 'the records hook spoke although the records were written'
-git checkout -q README.md HISTORY.md docs/project-log.md && rm tool.py
 python3 - <<'PYJ'
 import json
 hooks = json.load(open('.claude/settings.json'))['hooks']
-assert 'brain.py" nudge' in hooks['Stop'][0]['hooks'][0]['command'], 'the Stop hook does not run the nudge'
-assert 'check-records.py" --stop' in hooks['Stop'][1]['hooks'][0]['command'], 'the Stop hook does not ask for the records'
+assert 'check-records' not in json.dumps(hooks), 'a hook asks for records that git derives (gone in 2.0.0-alpha.2.4)'
+assert 'SubagentStart' not in hooks and 'nudge' not in json.dumps(hooks), 'a reminder hook is back (measured off in 2.0)'
 PYJ
 echo 'ok'
 
@@ -676,9 +851,11 @@ git checkout -qb review-test
 printf 'def f(x=[]):\n    x.append(1)\n    return x\n' >src_review.py
 git add -A && git commit -qm 'A change to review'
 gate() { printf '{"tool_name": "Bash", "tool_input": {"command": "%s"}}' "$1" | python3 scripts/review.py gate; }
-scripts/check-all.sh >/dev/null 2>&1 && fail 'check-all.sh passed a change without its records'
+cp docs/backlog/deferred.tsv "$WORK/deferred.tsv" && printf 'B-999\tnot a row\n' >>docs/backlog/deferred.tsv
+scripts/check-all.sh >/dev/null 2>&1 && fail 'check-all.sh passed a change with a broken backlog'
 has "$(python3 scripts/status.py)" 'failed on the change as it is'
-has "$(python3 scripts/status.py)" 'at "Records of the set of tasks"'
+has "$(python3 scripts/status.py)" 'at "Backlog register"'
+cp "$WORK/deferred.tsv" docs/backlog/deferred.tsv
 gate 'ls -la' || fail 'the gate blocked a command that opens no pull request'
 gate 'gh pr ready 12 --undo' || fail 'the gate blocked turning a pull request back into a draft'
 must_fail 'a pull request through another shell' 'no code review recorded' gate "bash -lc 'gh -R ana/acme pr create'"
@@ -703,19 +880,43 @@ if (on.tool_call({ toolName: 'bash', input: { command: 'ls' } }, ctx)) throw new
 on.session_start();
 if (!on.before_agent_start({}, ctx)?.message?.content) throw new Error('pi gave no state');
 if (on.before_agent_start({}, ctx)) throw new Error('pi gave the state twice');
-const oc = await (await load('.opencode/plugins/project-kit.js')).ProjectKit({ worktree: dir, directory: dir });
-await oc['tool.execute.before']({ tool: 'bash' }, { args: { command: 'ls' } });
+const plugin = (await load('.opencode/plugins/project-kit.js')).default;
+// OpenCode 2: setup() registers a hook on the context of each call and one before each tool.
+const hooks = {};
+const hook = (domain) => async (name, f) => { hooks[`${domain}.${name}`] = f; };
+await plugin.setup({ location: { directory: dir }, session: { hook: hook('session') }, tool: { hook: hook('tool') } });
+hooks['tool.execute.before']({ tool: 'shell', input: { command: 'ls' } });
 let refused = '';
+try { hooks['tool.execute.before']({ tool: 'shell', input: { command: 'gh pr create' } }); } catch (e) { refused = e.message; }
+if (!refused.includes('no code review recorded')) throw new Error('opencode 2 let it through');
+const context = { sessionID: 's', system: [] };
+hooks['session.context'](context);
+if (!context.system[0]?.text?.trim()) throw new Error('opencode 2 gave no state');
+// OpenCode 1: server() returns its hooks.
+const oc = await plugin.server({ worktree: dir, directory: dir });
+await oc['tool.execute.before']({ tool: 'bash' }, { args: { command: 'ls' } });
+refused = '';
 try { await oc['tool.execute.before']({ tool: 'bash' }, { args: { command: 'gh pr create' } }); } catch (e) { refused = e.message; }
-if (!refused.includes('no code review recorded')) throw new Error('opencode let it through');
+if (!refused.includes('no code review recorded')) throw new Error('opencode 1 let it through');
 const out = { system: [] };
 await oc['experimental.chat.system.transform']({ sessionID: 's' }, out);
-if (!out.system.join('').trim()) throw new Error('opencode gave no state');
+if (!out.system.join('').trim()) throw new Error('opencode 1 gave no state');
 JS
 fi
 printf '{"toolName": "bash", "toolArgs": "{\\"command\\": \\"gh pr ready 3\\"}"}' \
     | python3 scripts/review.py gate --format copilot >"$WORK/gate.json" 2>/dev/null && fail 'the Copilot gate let it through'
 has "$(cat "$WORK/gate.json")" '"permissionDecision": "deny"'
+# Antigravity stops the tool when its hook fails or prints no JSON: the hook prints its decision, and only deny refuses.
+ag_gate() {
+    python3 -c "import json; print(json.load(open('.agents/hooks.json'))['project-kit']['PreToolUse'][0]['hooks'][0]['command'])" \
+        >"$WORK/ag.sh"
+    printf '{"toolCall": {"name": "run_command", "args": {"CommandLine": "%s"}}}' "$1" | bash "$WORK/ag.sh"
+}
+has "$(ag_gate 'gh pr create --fill')" '"decision": "deny"'
+has "$(ag_gate 'ls')" '"decision": "allow"'
+mv scripts/review.py "$WORK/review.py"
+has "$(ag_gate 'gh pr create --fill')" '"decision": "allow"'       # an old branch without the gate
+mv "$WORK/review.py" scripts/review.py
 echo dirty >>src_review.py
 must_fail 'a review of uncommitted work' 'commit the work first' python3 scripts/review.py prepare
 git checkout -q src_review.py
@@ -820,6 +1021,52 @@ assert 'open-code-review' not in page.replace(re.search(r'<p class="foot">[^\n]*
 PYR
 git checkout -q main && git branch -qD review-test && rm -rf .review
 
+step 'Where the guarantees of main live, one situation at a time (docs/kit.md, "Guarantees")'
+# A gh that answers what GitHub would for ana/acme: rules that require checks when FAKE_RULES is set.
+mkdir -p "$WORK/guard-gh"
+cat >"$WORK/guard-gh/gh" <<'SH'
+#!/bin/sh
+case "$2" in
+    */rules/branches/main) if [ -n "${FAKE_RULES:-}" ]; then echo '[{"type": "required_status_checks"}]'
+                           else echo 'gh: Upgrade to GitHub Pro or make this repository public (HTTP 403)' >&2; exit 1; fi ;;
+    */branches/main/protection/required_status_checks) echo 'gh: Branch not protected (HTTP 404)' >&2; exit 1 ;;
+    *) exit 1 ;;
+esac
+SH
+chmod +x "$WORK/guard-gh/gh"
+guard_status() { rm -f .review/guard.json; PATH="$WORK/guard-gh:$PATH" python3 scripts/status.py; }
+printf 'B-999\tnot a row\n' >>docs/backlog/deferred.tsv          # a check that is red
+# GitHub requires the checks: the pull request shows them red, and the report says nothing of it.
+out=$(FAKE_RULES=1 guard_status)
+! grep -q '^Guard:' <<<"$out" || fail 'the report warned although GitHub requires the checks'
+[ "$(python3 scripts/review.py guard)" = github-rules ] || fail 'the guard of GitHub with rules'
+# GitHub Free, private: nothing stops the merge; the report opens with what is red and says so.
+out=$(guard_status)
+[[ "$(head -n 1 <<<"$out")" == 'RED: Backlog register fails now'* ]] || fail "the report does not open with the red check: $out"
+has "$out" 'GitHub does not stop a merge into main here'
+.git/hooks/pre-push origin https://github.com/ana/acme.git </dev/null >/dev/null 2>&1 \
+    || fail 'the pre-push hook refused a push that GitHub checks'
+# Git with no remote on GitHub: the pre-push hook runs the checks and refuses the push.
+git remote remove origin
+has "$(python3 scripts/status.py)" 'no remote on GitHub, so no server runs the checks'
+must_fail 'a push with a red check and no server' 'push refused' .git/hooks/pre-push backup /srv/acme.git
+mv scripts/review.py "$WORK/review.py.bak"          # an error of the hook itself lets the push through
+.git/hooks/pre-push backup /srv/acme.git </dev/null >/dev/null 2>&1 || fail 'an error of the hook refused a push'
+mv "$WORK/review.py.bak" scripts/review.py
+mv scripts/check-all.sh "$WORK/check-all.sh.bak"
+has "$(.git/hooks/pre-push backup /srv/acme.git </dev/null 2>&1)" 'the checks could not run before the push' \
+    || fail 'a missing check-all.sh refused a push'
+mv "$WORK/check-all.sh.bak" scripts/check-all.sh
+# No git: only the report, which opens with what is red.
+cp -R . "$WORK/no-git" && rm -rf "$WORK/no-git/.git"
+out=$(cd "$WORK/no-git" && python3 scripts/status.py)
+[[ "$(head -n 1 <<<"$out")" == 'RED: Backlog register'* ]] && has "$out" 'no git here' || fail "the report without git: $out"
+rm -rf "$WORK/no-git" .review/guard.json
+git remote add origin https://github.com/ana/acme.git
+git checkout -q docs/backlog/deferred.tsv
+! grep -q '^RED:' <<<"$(python3 scripts/status.py)" || fail 'a red check is left'
+echo 'ok'
+
 step 'A source that disagrees is reported, and the session still starts'
 sed -i 's/^P2\tnot-started/P9\tnot-started/' docs/dashboard/phases.tsv
 has "$(python3 scripts/status.py)" 'STATE: THE SOURCES DISAGREE'
@@ -830,17 +1077,50 @@ cp -R "$KIT/project-template" "$WORK/solo"
 (cd "$WORK/solo" && ./init-project.sh --name Solo --tools claude,codex --copy </dev/null >/dev/null \
     && [ -d .agents/skills ] && [ ! -L .agents/skills ] && [ ! -e .pi ] && [ ! -e .cursor ] && [ ! -e .opencode ] \
     && python3 scripts/check-docs.py >/dev/null) || fail 'init-project.sh --tools claude,codex --copy'
-# Gemini CLI and Cursor read the skills in .agents/skills too.
+# Antigravity and Cursor read the skills in .agents/skills too; --tools gemini, of Gemini CLI, now means Antigravity.
 cp -R "$KIT/project-template" "$WORK/gem"
 (cd "$WORK/gem" && ./init-project.sh --name Gem --tools gemini </dev/null >/dev/null \
-    && [ -f .agents/skills/build-prototype/SKILL.md ] && [ ! -e .codex ] && [ ! -e CLAUDE.md ]) \
-    || fail 'init-project.sh --tools gemini links .agents/skills'
+    && [ -f .agents/skills/build-prototype/SKILL.md ] && [ -f .agents/hooks.json ] && [ ! -e .gemini ] \
+    && [ ! -e .codex ] && [ ! -e CLAUDE.md ] && grep -q 'tools = "antigravity"' docs/kit.toml) \
+    || fail 'init-project.sh --tools gemini gives the files of Antigravity'
 echo 'ok'
+
+step 'A project of the kit 1.x goes to 2.0 by a script'
+old=$(awk -F'\t' '$1 == "1.28.3" {print $2}' "$KIT/tools/kit-versions.tsv")
+git -C "$KIT" cat-file -e "$old^{commit}" 2>/dev/null || git -C "$KIT" fetch -q --depth 1 origin "$old"
+mkdir -p "$WORK/one" && git -C "$KIT" archive "$old" project-template | tar -x -C "$WORK/one"
+(
+    cd "$WORK/one/project-template"
+    git init -q && git config user.email kit@example.com && git config user.name Kit
+    ./init-project.sh --name Acme --summary 'a tool, that counts lines' --owner Ana --repo ana/acme \
+        --repo-lang English --owner-lang 'Brazilian Portuguese' --dashboard-lang pt-BR \
+        --timezone America/Sao_Paulo --license MIT </dev/null >/dev/null 2>&1 || fail 'the template 1.28.3'
+    # A started project, with a rule of its own in the middle of the kit's.
+    python3 -c "import re, pathlib; p = pathlib.Path('AGENTS.md'); t = p.read_text(); \
+t = re.sub(r'<!-- kit:not-started begin -->.*?<!-- kit:not-started end -->\n*', '', t, flags=re.S); \
+p.write_text(t.replace('## Language', '## Our rules\n\nRun make lint before a commit.\n\n## Language'))"
+    git add -A && git commit -qm 'The project of 1.x'
+    echo dirty >>README.md
+    must_fail 'a migration over uncommitted work' 'uncommitted changes' python3 "$KIT/tools/migrate-1x.py" .
+    git checkout -q README.md
+    python3 "$KIT/tools/migrate-1x.py" . >"$WORK/migrate.log" 2>&1 || { tail -n 30 "$WORK/migrate.log"; fail 'the migration'; }
+    has "$(cat docs/kit.toml)" 'maker = "Ana"'
+    has "$(cat docs/kit.toml)" 'summary = "a tool, that counts lines"'
+    has "$(sed -n '/<!-- project begin/,/<!-- project end/p' AGENTS.md)" 'Run make lint before a commit.'
+    has "$(cat docs/kit.md)" "| Kit version | $(sed -nE 's/^\| Kit version \| ([^ ]+) \|$/\1/p' "$KIT/project-template/docs/kit.md") |"
+    has "$(cat HISTORY.md)" "<!-- records: begin, after $(git rev-parse --short HEAD) -->"
+    [ ! -e docs/dashboard/history.tsv ] && [ ! -e scripts/check-records.py ] && [ ! -e .gemini ] \
+        && [ ! -e .claude/skills/humanizer ] && [ -f .agents/hooks.json ] && [ -f docs/inventory/legacy.txt ] \
+        || fail 'the migration left a file of 1.x, or missed one of 2.0'
+    python3 "$KIT/tools/migrate-1x.py" . --check >/dev/null || fail 'the check of a migrated project'
+    must_fail 'a second migration' 'not a project of the kit 1.x' python3 "$KIT/tools/migrate-1x.py" .
+)
+rm -rf "$WORK/one"
 
 step 'The user-level files install, and a second run changes nothing but the rules'
 export HOME="$WORK/home"
 mkdir -p "$HOME/.claude" && echo 'My own notes.' >"$HOME/.claude/CLAUDE.md"
-"$KIT/user-level/install-user.sh" --owner Ana --owner-lang 'Brazilian Portuguese' --dashboard-lang pt-BR \
+"$KIT/user-level/install-user.sh" --maker Ana --maker-lang 'Brazilian Portuguese' --dashboard-lang pt-BR \
     --timezone America/Sao_Paulo --license MIT --github ana </dev/null >/dev/null
 "$KIT/user-level/install-user.sh" </dev/null >"$WORK/second.log"
 for file in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"; do
@@ -850,13 +1130,13 @@ for file in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md" "$HOME/.pi/agent/
 done
 has "$(cat "$HOME/.claude/CLAUDE.md")" 'My own notes.'
 has "$(cat "$WORK/second.log")" 'kept yours'
-[ -f "$HOME/.claude/skills/capture-lesson/SKILL.md" ] || fail 'the skills were not copied'
+[ -f "$HOME/.claude/skills/close-task-set/SKILL.md" ] || fail 'the skills were not copied'
 [ ! -e "$HOME/.config/opencode" ] || fail 'the files of OpenCode, which is not here'
 # OpenCode reads Claude's files while it has none of its own; alone, it gets its own.
 has "$("$KIT/user-level/install-user.sh" --tools claude,opencode </dev/null)" 'opencode -> reads'
 "$KIT/user-level/install-user.sh" --tools opencode </dev/null >/dev/null
 has "$(cat "$HOME/.config/opencode/AGENTS.md")" 'owner defaults, begin'
-[ -f "$HOME/.config/opencode/skills/capture-lesson/SKILL.md" ] || fail 'the skills of OpenCode'
+[ -f "$HOME/.config/opencode/skills/close-task-set/SKILL.md" ] || fail 'the skills of OpenCode'
 echo 'ok'
 
 step 'The installer makes a new project, puts it on GitHub and turns the review on'
@@ -879,6 +1159,7 @@ case "$1 $2" in
     'secret set') cat >"$FAKE_GH/token"; printf '%s\t2026-11-24\n' "$3" >>"$FAKE_GH/secrets" ;;
     'api repos/'*) [ -f "$FAKE_GH/ruleset.json" ] && echo 7 || true ;;
     'api -X')
+        if [ "$3" = PATCH ]; then echo "$*" >"$FAKE_GH/repo-settings"; exit; fi
         if [ -n "${FAKE_GH_FREE:-}" ]; then
             echo 'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)' >&2; exit 1
         fi
@@ -892,12 +1173,14 @@ git config --global url."$FAKE_GH/remote/".insteadOf https://github.com/
 git config --global init.defaultBranch main
 cd "$WORK"
 CLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-test-token "$KIT/install.sh" new demo --no-user --summary 'a demo' \
-    </dev/null >"$WORK/new.log" 2>&1 || { cat "$WORK/new.log"; fail 'install.sh new'; }
+    --model claude-opus-5-5 </dev/null >"$WORK/new.log" 2>&1 || { cat "$WORK/new.log"; fail 'install.sh new'; }
+has "$(cat "$WORK/new.log")" 'Profile: frontier, for claude-opus-5-5 (docs/profiles.tsv)'
+has "$(cat demo/docs/kit.toml)" 'profile = "frontier"'
 [ "$(git -C "$FAKE_GH/remote/ana/demo.git" log --format=%s main)" = "Start from the agent project kit $(sed -nE 's/^\| Kit version \| ([^ ]+) \|$/\1/p' "$KIT/project-template/docs/kit.md")" ] \
     || fail 'the first commit did not reach the new repository'
 [ ! -e demo/init-project.sh ] && has "$(cat demo/docs/dashboard/config.toml)" 'repo = "ana/demo"' || fail 'the project was not filled'
 has "$(cat demo/.github/CODEOWNERS)" '/.github/ @ana'
-has "$(cat demo/AGENTS.md)" "Ana owns"   # the owner, from the defaults of the user
+has "$(cat demo/AGENTS.md)" "Ana is the"   # the maker, from the defaults of the user
 [ "$(cat "$FAKE_GH/token")" = sk-ant-oat01-test-token ] || fail 'the token was not saved as the secret'
 ! grep -q 'sk-ant' "$FAKE_GH/calls.log" || fail 'the token was passed on a command line'
 python3 - "$FAKE_GH/ruleset.json" <<'PY'
@@ -912,6 +1195,7 @@ assert r['bypass_actors'] == [{'actor_id': 5, 'actor_type': 'RepositoryRole', 'b
 assert r['conditions']['ref_name']['include'] == ['~DEFAULT_BRANCH']
 PY
 has "$(cat "$FAKE_GH/ruleset.log")" 'POST repos/ana/demo/rulesets'
+has "$(cat "$FAKE_GH/repo-settings")" 'squash_merge_commit_message=PR_BODY'   # the history is built from it
 # Run again: the secret is kept, the ruleset updated in place.
 "$KIT/install.sh" new demo --no-user </dev/null >"$WORK/again.log" 2>&1 || { cat "$WORK/again.log"; fail 'install.sh new, again'; }
 has "$(cat "$WORK/again.log")" 'already set, kept'
@@ -964,7 +1248,7 @@ for page in README.md LEIA-ME.md INSTALL.md INSTALACAO.md; do
 done
 # Every option the procedure gives the agent exists.
 for option in $(grep -oE -- '--[a-z][a-z-]+' "$KIT/INSTALL-AGENT.md" | sort -u); do
-    case "$option" in --summary|--name|--owner|--owner-lang|--dashboard-lang|--repo-lang|--timezone|--license|--tools|--copy|--install) ;;  # --install is wsl's
+    case "$option" in --summary|--name|--maker|--maker-lang|--dashboard-lang|--repo-lang|--timezone|--license|--tools|--copy|--install) ;;  # --install is wsl's
         *) grep -qF -- "$option)" "$KIT/install.sh" "$KIT/user-level/install-user.sh" \
                || fail "INSTALL-AGENT.md names $option, which no script has" ;;
     esac
@@ -1072,15 +1356,24 @@ for task in $(python3 "$KIT/tools/eval/run.py" --list | cut -f1); do
         --results "$WORK/eval.tsv" >/dev/null || { tail -n 1 "$WORK/eval.tsv"; fail "$task: the right answer failed"; }
     must_fail "$task: the wrong answer" 'run 1: fail' \
         python3 "$KIT/tools/eval/run.py" --task "$task" --agent solution --solution wrong --results "$WORK/eval.tsv"
+    # With every hook off, the right answer still passes: no guarantee of the kit rests on a hook alone.
+    python3 "$KIT/tools/eval/run.py" --task "$task" --agent solution --solution right --off hooks \
+        --results "$WORK/eval.tsv" >/dev/null || { tail -n 1 "$WORK/eval.tsv"; fail "$task: the right answer failed with the hooks off"; }
 done
 must_fail 'an agent run outside a container' 'add --sandboxed' \
     python3 "$KIT/tools/eval/run.py" --task 06-docs-only --agent claude
-python3 "$KIT/tools/eval/run.py" --task 06-docs-only --agent solution --off skill:humanizer --off rule:16 \
-    --off hook:brain.py --results "$WORK/eval.tsv" >/dev/null || fail 'a run with pieces taken away'
-has "$(tail -n 1 "$WORK/eval.tsv")" 'skill:humanizer,rule:16,hook:brain.py'
+python3 "$KIT/tools/eval/run.py" --task 06-docs-only --agent solution --off skill:fix-prose --off rule:14 \
+    --off hook:sessions.py --results "$WORK/eval.tsv" >/dev/null || fail 'a run with pieces taken away'
+has "$(tail -n 1 "$WORK/eval.tsv")" 'skill:fix-prose,rule:14,hook:sessions.py'
 python3 "$KIT/tools/eval/run.py" --task 06-docs-only --agent solution --off block:ponytail \
     --results "$WORK/eval.tsv" --keep "$WORK/eval-keep" >/dev/null || fail 'a run without the ponytail block'
-! grep -q 'ponytail begin' "$WORK/eval-keep/06-docs-only-solution-1/AGENTS.md" || fail '--off block:ponytail left the block'
+! grep -q 'ponytail begin' "$WORK/eval-keep/06-docs-only-solution-1/docs/guided.md" || fail '--off block:ponytail left the block'
+rm -rf "$WORK/eval-keep"
+python3 "$KIT/tools/eval/run.py" --task 06-docs-only --agent solution --off hooks \
+    --results "$WORK/eval.tsv" --keep "$WORK/eval-keep" >/dev/null || fail 'a run with the hooks off'
+kept="$WORK/eval-keep/06-docs-only-solution-1"
+! grep -q '"hooks"' "$kept/.claude/settings.json" && [ ! -e "$kept/.codex/hooks.json" ] && [ ! -e "$kept/.git/hooks/pre-push" ] \
+    || fail '--off hooks left a hook'
 must_fail 'a rule that does not exist' 'has no rule 99' \
     python3 "$KIT/tools/eval/run.py" --task 06-docs-only --agent solution --off rule:99 --results "$WORK/eval.tsv"
 # OpenCode and Pi, faked: each prints the JSON lines of its mode and applies the right answer.

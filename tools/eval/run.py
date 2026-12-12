@@ -4,7 +4,7 @@
 Usage:
   tools/eval/run.py --list
   tools/eval/run.py --task 06-docs-only --agent claude [--model M] [--runs N]
-                    [--off hook:brain.py] [--off skill:humanizer] [--off rule:16]
+                    [--off hook:brain.py] [--off skill:fix-prose] [--off rule:16]
                     [--kit REF] [--results FILE] [--keep DIR] --sandboxed
   tools/eval/run.py --task all --agent codex --model gpt-5.5 --runs 2 --sandboxed
   tools/eval/run.py --task 06-docs-only --agent solution --solution right
@@ -28,16 +28,22 @@ The agents:
             OpenCode 2), on what OpenCode is signed in
             with (a ChatGPT plan, OpenRouter, a local model); --model is
             provider/model.
-  pi        `pi --mode json`, on what Pi is signed in with; --model as Pi
+  pi        `pi --mode json --approve`, on what Pi is signed in with; --model as Pi
             takes it, PI_ARGS for more (--provider, --thinking).
+  antigravity
+            `agy -p --output-format json --dangerously-skip-permissions`,
+            on the Google plan agy is signed in with; --model is a slug of
+            `agy models`. The project must be trusted once in agy for its
+            hooks (.agents/hooks.json) to load.
   solution  no agent: tasks/<task>/solutions/<name>.sh. tools/test-kit.sh
             uses it to prove that each grade tells a right answer from a
             wrong one, at no cost.
 
 --off takes one piece away before the base commit, so that its effect can
-be measured: hook:TEXT drops every hook of .claude/settings.json whose
+be measured: hooks drops every hook of every agent and the git hook,
+hook:TEXT drops every hook of .claude/settings.json whose
 command contains TEXT, skill:NAME switches the skill off, rule:N deletes
-rule N of AGENTS.md, and block:NAME deletes the block of AGENTS.md between
+rule N of AGENTS.md, and block:NAME deletes the block of AGENTS.md (or docs/guided.md) between
 its <!-- NAME begin --> and <!-- NAME end --> marks (block:ponytail). Give it several times to take several away.
 
 An agent runs with every permission, so --sandboxed is required for any
@@ -99,7 +105,18 @@ def lay(source, project):
 def take_off(project, piece):
     """Removes one piece of the kit from the project, for --off."""
     kind, _, what = piece.partition(':')
-    if kind == 'hook':
+    if piece == 'hooks':
+        # Every hook of every agent, and the git hook: what the kit guarantees without them.
+        path = project / '.claude/settings.json'
+        if path.is_file():
+            settings = json.loads(path.read_text(encoding='utf-8'))
+            settings.pop('hooks', None)
+            path.write_text(json.dumps(settings, indent=2) + '\n', encoding='utf-8')
+        for name in ('.codex/hooks.json', '.agents/hooks.json', '.cursor/hooks.json', '.git/hooks/pre-push',
+                     '.github/hooks/review-gate.json', '.github/hooks/status.json',
+                     '.pi/extensions/project-kit.js', '.opencode/plugins/project-kit.js'):
+            (project / name).unlink(missing_ok=True)
+    elif kind == 'hook':
         path = project / '.claude/settings.json'
         settings = json.loads(path.read_text(encoding='utf-8'))
         for event, groups in list(settings.get('hooks', {}).items()):
@@ -122,21 +139,37 @@ def take_off(project, piece):
     elif kind == 'rule' and what.isdigit():
         path = project / 'AGENTS.md'
         text = path.read_text(encoding='utf-8')
-        # A rule runs from "N. **" at the start of a line to the next rule or heading.
-        new = re.sub(rf'(?ms)^{what}\. \*\*.*?(?=^\d+\. \*\*|^#)', '', text, count=1)
+        # A rule runs from "N. " at the start of a line to the next rule or heading.
+        new = re.sub(rf'(?ms)^{what}\. .*?(?=^\d+\. |^#)', '', text, count=1)
         if new == text:
             sys.exit(f'--off {piece}: AGENTS.md has no rule {what}')
         path.write_text(new, encoding='utf-8')
     elif kind == 'block' and what:
-        path = project / 'AGENTS.md'
-        text = path.read_text(encoding='utf-8')
-        # A marked block, such as the ponytail one: <!-- NAME begin --> ... <!-- NAME end -->.
-        new = re.sub(rf'(?s)<!-- {re.escape(what)} begin -->.*?<!-- {re.escape(what)} end -->\n?', '', text, count=1)
-        if new == text:
-            sys.exit(f'--off {piece}: AGENTS.md has no block {what}')
-        path.write_text(new, encoding='utf-8')
+        # A marked block, such as the ponytail one: <!-- NAME begin --> ... <!-- NAME end -->,
+        # in AGENTS.md or, from kit 2.0, in docs/guided.md.
+        for path in (project / 'AGENTS.md', project / 'docs' / 'guided.md'):
+            text = path.read_text(encoding='utf-8') if path.is_file() else ''
+            new = re.sub(rf'(?s)<!-- {re.escape(what)} begin -->.*?<!-- {re.escape(what)} end -->\n?', '', text,
+                         count=1)
+            if new != text:
+                path.write_text(new, encoding='utf-8')
+                break
+        else:
+            sys.exit(f'--off {piece}: neither AGENTS.md nor docs/guided.md has a block {what}')
     else:
-        sys.exit(f'--off {piece}: give hook:TEXT, skill:NAME, rule:N or block:NAME')
+        sys.exit(f'--off {piece}: give hooks, hook:TEXT, skill:NAME, rule:N or block:NAME')
+
+
+def profiles(project):
+    """Whether the kit in the project has profiles (2.0 on)."""
+    return '--profile' in (project / 'init-project.sh').read_text(encoding='utf-8')
+
+
+def kit_profile(project):
+    """The profile in the project's docs/kit.toml, or '-' before 2.0."""
+    found = re.search(r'^profile = "(\w+)"', (project / 'docs' / 'kit.toml').read_text(encoding='utf-8'), re.M) \
+        if (project / 'docs' / 'kit.toml').exists() else None
+    return found.group(1) if found else '-'
 
 
 def make_project(args, work):
@@ -145,15 +178,18 @@ def make_project(args, work):
     kit_commit = template(args.kit, project)
     sh(['git', 'init', '-q', '-b', 'main'], project)
     sh(['./init-project.sh', '--name', 'acme', '--summary', 'a command that counts the words and the lines of a file',
-        '--owner', 'Maker', '--owner-lang', 'Brazilian Portuguese', '--dashboard-lang', 'pt-BR',
+        '--maker', 'Maker', '--maker-lang', 'Brazilian Portuguese', '--dashboard-lang', 'pt-BR',
         '--timezone', 'America/Sao_Paulo', '--license', 'MIT',
-        '--tools', 'claude' + (f',{args.agent}' if args.agent in ('opencode', 'pi') else '')],   # their hooks too
+        '--tools', 'claude' + (f',{args.agent}' if args.agent in ('opencode', 'pi', 'antigravity') else '')]   # their hooks too
+       + (['--profile', args.profile] if profiles(project) else []),
        project, stdin=subprocess.DEVNULL)
     lay(EVAL / 'base', project)
     lay(EVAL / 'tasks' / args.task / 'layer', project)
     for piece in args.off:
         take_off(project, piece)
-    sh(['python3', 'scripts/dashboard.py', '--record', '--no-prs', '--out', str(work / 'site.html')], project)
+    # Before 2.0.0-alpha.2.4 the dashboard kept its history in files, written by --record.
+    record = ['--record'] if (project / 'scripts' / 'check-records.py').exists() else []
+    sh(['python3', 'scripts/dashboard.py', *record, '--no-prs', '--out', str(work / 'site.html')], project)
     sh(['git', 'add', '-A'], project)
     sh(['git', 'commit', '-qm', f'acme under way, with the files of task {args.task}'], project)
     # The base branch, as a clone of GitHub would have it: the records are compared with it.
@@ -286,9 +322,32 @@ def run_pi(args, project, prompt, session):
         numbers['turns'] += 1
         if message.get('stopReason') in ('error', 'aborted'):
             errors.append(str(message.get('errorMessage') or message.get('stopReason')))
-    cmd = ['pi', '--mode', 'json', *(['--model', args.model] if args.model else []),
+    # --approve: the run's project is new, and Pi skips its extension (the kit's hooks) in an untrusted one.
+    cmd = ['pi', '--mode', 'json', '--approve', *(['--model', args.model] if args.model else []),
            *os.environ.get('PI_ARGS', '').split(), prompt]
     return jsonl_session(cmd, project, args, parse)
+
+
+def run_antigravity(args, project, prompt, session):
+    """One session of `agy -p`; its numbers from the one JSON envelope it prints."""
+    cmd = ['agy', '-p', prompt, '--output-format', 'json', '--dangerously-skip-permissions',
+           *(['--model', args.model] if args.model else [])]
+    try:
+        done = subprocess.run(cmd, cwd=project, capture_output=True, text=True, timeout=args.timeout * 60,
+                              stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return {'notes': f'stopped after {args.timeout} minutes'}
+    try:
+        out = json.loads(done.stdout)
+    except json.JSONDecodeError:
+        return {'notes': 'no JSON from agy: ' + ' '.join((done.stderr or done.stdout).split())[-300:]}
+    usage = out.get('usage') if isinstance(out.get('usage'), dict) else {}
+    return {
+        'input_tokens': num(usage.get('input_tokens')) + num(usage.get('cache_read_tokens')),
+        'output_tokens': num(usage.get('output_tokens')) + num(usage.get('thinking_tokens')),
+        'cost_usd': '', 'turns': out.get('num_turns', ''),
+        'notes': ' '.join(str(out.get('error') or '').split())[:200] if out.get('status') not in (None, 'success') else '',
+    }
 
 
 def run_solution(args, project, prompt, session):
@@ -300,14 +359,15 @@ def run_solution(args, project, prompt, session):
     return {'input_tokens': 0, 'output_tokens': 0, 'cost_usd': 0, 'turns': 0}
 
 
-AGENTS = {'claude': run_claude, 'codex': run_codex, 'opencode': run_opencode, 'pi': run_pi, 'solution': run_solution}
+AGENTS = {'claude': run_claude, 'codex': run_codex, 'opencode': run_opencode, 'pi': run_pi,
+          'antigravity': run_antigravity, 'solution': run_solution}
 
 
 def agent_version(agent):
     if agent == 'solution':
         return '-'
     try:
-        out = subprocess.run([agent, '--version'], capture_output=True, text=True, timeout=60).stdout
+        out = subprocess.run([{'antigravity': 'agy'}.get(agent, agent), '--version'], capture_output=True, text=True, timeout=60).stdout
     except (OSError, subprocess.SubprocessError):
         return '?'
     return next((w for w in out.split() if any(c.isdigit() for c in w)), '?')   # 'opencode v2.5.1' or '2.1.341 (Claude Code)'
@@ -336,6 +396,8 @@ def main():
     ap.add_argument('--solution', default='right', help='with --agent solution: the script of solutions/ to apply')
     ap.add_argument('--runs', type=int, default=1)
     ap.add_argument('--off', action='append', default=[], metavar='PIECE')
+    ap.add_argument('--profile', choices=('guided', 'frontier'), default='guided',
+                    help='the profile of the kit, from 2.0 (default guided)')
     ap.add_argument('--kit', metavar='REF', help='the git ref of the kit to test; the working tree when not given')
     ap.add_argument('--results', type=pathlib.Path, default=EVAL / 'results.tsv')
     ap.add_argument('--keep', type=pathlib.Path, metavar='DIR', help='keep each project in DIR, to read what was done')
@@ -383,9 +445,14 @@ def one_run(args, n, prompts, version):
     try:
         project, base, kit_commit = make_project(args, work)
         start = time.monotonic()
-        numbers = {}
+        numbers, idle = {}, []
         for session, prompt in enumerate(prompts, 1):
-            add(numbers, AGENTS[args.agent](args, project, prompt, session))
+            got = AGENTS[args.agent](args, project, prompt, session)
+            # Its tokens were read and there were none: it ended before any call to the model, and
+            # the grade says nothing. A session stopped by the timeout reports no tokens at all.
+            if args.agent != 'solution' and 'input_tokens' in got and not num(got['input_tokens']):
+                idle.append(str(session))
+            add(numbers, got)
         minutes = round((time.monotonic() - start) / 60, 1)
         graded = subprocess.run([sys.executable, str(EVAL / 'tasks' / args.task / 'grade.py'), base],
                                 cwd=project, capture_output=True, text=True, env={**os.environ, **GIT_ENV})
@@ -394,10 +461,10 @@ def one_run(args, n, prompts, version):
         except (json.JSONDecodeError, IndexError):
             grade = {'pass': False, 'truth': '-', 'why': 'grade.py failed: ' + graded.stderr.strip()[-200:]}
         row = {'date': datetime.date.today().isoformat(), 'kit_version': kit_version(project),
-               'kit_commit': kit_commit, 'profile': '-', 'agent': args.agent,
+               'kit_commit': kit_commit, 'profile': kit_profile(project), 'agent': args.agent,
                'agent_version': version if args.agent != 'solution' else args.solution,
                'model': args.model or ('-' if args.agent == 'solution' else 'default'),
-               'task': args.task, 'run': n, 'score': 'pass' if grade['pass'] else 'fail',
+               'task': args.task, 'run': n, 'score': 'error' if idle else 'pass' if grade['pass'] else 'fail',
                'minutes': minutes, 'records_truth': grade.get('truth', '-'), 'off': ','.join(args.off) or '-',
                **numbers}
         # The files the session changed, so that a failed grade can be read without the project.
@@ -405,14 +472,15 @@ def one_run(args, n, prompts, version):
                        | set(sh(['git', 'ls-files', '--others', '--exclude-standard'], project).split()))
         touched = 'changed: ' + (', '.join(files[:12]) + (f' and {len(files) - 12} more' if len(files) > 12 else '')
                                  if files else 'nothing')
-        row['notes'] = '; '.join(x for x in (numbers.get('notes'), grade.get('why'), touched) if x)
+        lost = f'session {", ".join(idle)} made no call to the model' if idle else ''
+        row['notes'] = '; '.join(x for x in (lost, numbers.get('notes'), grade.get('why'), grade.get('notes'), touched) if x)
         record(args.results, row)
         print(f'{args.task} run {n}: {row["score"]} ({row["notes"]})')
         if args.keep:
             dest = args.keep / f'{args.task}-{args.agent}-{n}'
             shutil.rmtree(dest, ignore_errors=True)
             shutil.copytree(project, dest, symlinks=True)
-        return grade['pass']
+        return grade['pass'] and not idle
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

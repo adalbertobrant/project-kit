@@ -7,12 +7,12 @@
 [Histórico](HISTORY.md)
 
 O Project Kit é um modelo de projeto e um conjunto de regras para
-desenvolver software com agentes de código, tirados de um projeto real em
-que o maker decide e aprova e um modelo de IA planeja, escreve o código,
-os testes e a documentação. Funciona com Claude Code, Codex CLI, Gemini
-CLI, GitHub Copilot, Cursor, Pi, OpenCode e qualquer outro agente que lê o
-`AGENTS.md`, no seu computador ou na nuvem, e com os Projetos do Claude e
-os apps desktop do Claude e do ChatGPT. Também roda em outros modelos:
+desenvolver software com agentes de código. Eles vêm de um projeto real
+em que o maker decide e aprova, e um modelo de IA planeja e escreve o
+código, os testes e a documentação. Funciona com Claude Code, Codex CLI,
+Antigravity, GitHub Copilot, Cursor, Pi, OpenCode e qualquer outro agente
+que lê o `AGENTS.md`, no seu computador ou na nuvem. Funciona também com
+os Projetos do Claude e os apps desktop do Claude e do ChatGPT. Também roda em outros modelos:
 OpenRouter, DeepSeek, GLM, Kimi, MiniMax ou um modelo no seu próprio
 computador ([Outros modelos](#outros-modelos-e-ia-local)). O [manual](https://brahm.github.io/project-kit/manual/),
 passo a passo, com os comandos para copiar e uma ilustração de cada tela,
@@ -24,7 +24,7 @@ O conteúdo do modelo está em inglês. Os relatórios ao maker e o painel
 saem no idioma que você escolher ao iniciar o projeto (o painel tem inglês
 e português do Brasil).
 
-> **Trabalha em time?** O [Project Kit Co-op](https://github.com/brahm/project-kit-co-op)
+> Trabalha em time? O [Project Kit Co-op](https://github.com/brahm/project-kit-co-op)
 > é este kit para várias pessoas, máquinas e agentes de código num
 > mesmo repositório. Ele mantém tudo o que o kit faz para um maker e
 > acrescenta o que um time precisa para dividir o trabalho. O site
@@ -54,13 +54,13 @@ onde você rodou. Antes de mudar qualquer coisa, descobre o caso da pasta
 host, com o `gh` logado ou não), diz o que vai fazer e pergunta só o que
 não consegue descobrir:
 
-- **Pasta vazia**: começa um projeto novo. Preenche o modelo com os seus
+- Pasta vazia: começa um projeto novo. Preenche o modelo com os seus
   padrões, cria um repositório privado no GitHub, envia o primeiro
   commit, salva o token do seu plano Claude Pro ou Max para a revisão
   automática e protege a `main`.
-- **Projeto em andamento**: coloca o kit nele, num branch `agent-kit`,
+- Projeto em andamento: coloca o kit nele, num branch `agent-kit`,
   sem sobrescrever nada.
-- **Projeto que já tem o kit**: atualiza.
+- Projeto que já tem o kit: atualiza.
 
 Um remoto no GitLab, no Gitea ou em outro host recebe tudo menos a parte
 do GitHub (a revisão automática e as regras da `main`). Da próxima vez,
@@ -69,14 +69,14 @@ digite `agent-kit` (ou `agent-kit detect`, que só diz o que faria),
 com `--no-git`, só os arquivos, sem repositório. Depois:
 
 ```sh
-cd meu-projeto && claude                       # ou codex, pi, gemini...
+cd meu-projeto && claude                       # ou codex, pi, agy...
 ```
 
 e diga ao agente, com as suas palavras, o que você quer construir. Ele faz
 o resto e relata o que assumiu.
 
 Ou a partir de um prompt: abra o seu agente onde o projeto está (Claude
-Code, Codex, Gemini CLI, Copilot, Cursor, OpenCode ou Pi, no terminal ou
+Code, Codex, Antigravity, Copilot, Cursor, OpenCode ou Pi, no terminal ou
 num app desktop, ou uma thread de um Projeto do Claude) e cole
 
 ```text
@@ -87,11 +87,12 @@ e siga o procedimento. O que eu quero construir: ...
 
 Numa pasta vazia, ele começa um projeto novo; num projeto em andamento,
 apague a última frase e ele adota o kit sem sobrescrever os seus
-arquivos. Você não informa pasta nem repositório: o agente descobre qual
-agente é, se roda no seu computador ou na nuvem, a pasta ou o repositório
-em que foi aberto (ou os arquivos de um Projeto do Claude sem nenhum) e
-se está no Windows; pergunta só o que não consegue descobrir, roda o
-instalador e começa o projeto na mesma conversa. Num chat sem terminal,
+arquivos. Você não informa pasta nem repositório. O agente descobre qual
+agente é, se roda no seu computador ou na nuvem e se está no Windows.
+Descobre também a pasta ou o repositório em que foi aberto, ou os
+arquivos de um Projeto do Claude sem nenhum. Ele pergunta só o que não
+consegue descobrir, roda o instalador e começa o projeto na mesma
+conversa. Num chat sem terminal,
 ele entrega as instruções de Projeto do kit para você colar. O único
 passo que fica com você é rodar `scripts/setup-github.sh` num terminal
 seu, para que o token nunca passe pelo chat.
@@ -108,7 +109,7 @@ os comandos para copiar e uma ilustração de cada tela, e o
 
 | Pasta | O que é | Para quê |
 | --- | --- | --- |
-| `project-template/` | Um repositório para começar projetos novos: `AGENTS.md` (a fonte única das regras), `CLAUDE.md` apontando para ele, `docs/` (objetivos, decisões, arquitetura, roteiro, verificação, padrões de engenharia, especificações, inventário, pendências, log do projeto, lições, estilo de escrita, painel e o Second Brain), `HISTORY.md`, `CONTRIBUTING.md`, 22 skills, hooks de sessão, scripts, modelos de PR e de issue, CI com revisão automática de cada pull request, `REUSE.toml` e `init-project.sh` | Cada repositório novo |
+| `project-template/` | Um repositório para começar projetos novos: `AGENTS.md` (a fonte única das regras), `CLAUDE.md` apontando para ele, `docs/` (objetivos, decisões, arquitetura, roteiro, verificação, padrões de engenharia, especificações, inventário, pendências, log do projeto, lições, estilo de escrita, painel e o Second Brain), `HISTORY.md`, `CONTRIBUTING.md`, 19 skills, hooks de sessão, scripts, modelos de PR e de issue, CI com revisão automática de cada pull request, `REUSE.toml` e `init-project.sh` | Cada repositório novo |
 | `user-level/` | As suas regras de trabalho para todos os projetos, os seus padrões para projetos novos e `install-user.sh`, que os instala com as skills no Claude Code, no Codex e no Pi sem sobrescrever seus arquivos | Seu computador, uma vez |
 | `install.sh`, `INSTALL-AGENT.md` | O instalador, que descobre onde está rodando e instala de acordo, e o procedimento que um agente segue para rodá-lo a partir de um prompt: um projeto novo com o repositório no GitHub e a revisão automática, o kit num projeto em andamento, as atualizações ([INSTALACAO.md](INSTALACAO.md)) | O seu computador, cada projeto |
 | `desktop/` | Texto para colar nas instruções de um Projeto do Claude ou do ChatGPT, e cada skill em .zip para enviar ao Claude | Apps de conversa, sem repositório |
@@ -119,59 +120,58 @@ os comandos para copiar e uma ilustração de cada tela, e o
 
 O kit deixa ao agente o como planejar e programar, que um bom modelo faz
 bem sozinho, e um método imposto tiraria dele o julgamento. O kit nomeia
-o que não pode ser esquecido quando uma pessoa trabalha com um agente e
-confere que não seja: com uma verificação automática onde ela resolve,
-com uma skill curta no momento certo, e com uma regra só quando nada mais
-serve.
+o que não pode ser esquecido quando uma pessoa trabalha com um agente, e
+confere que não seja. Usa uma verificação automática onde ela resolve,
+uma skill curta no momento certo, e uma regra só quando nada mais serve.
 
-- **Você nunca invoca uma skill.** O `AGENTS.md` lista o momento de cada
+- Você nunca invoca uma skill. O `AGENTS.md` lista o momento de cada
   uma, e o agente abre a skill quando o momento chega. Um repositório
   recém-criado a partir do modelo diz "não iniciado", e o agente planeja
   o projeto a partir da sua primeira mensagem.
-- **O agente decide o que você deixou em aberto, e avisa.** O objetivo, o
+- O agente decide o que você deixou em aberto, e avisa. O objetivo, o
   escopo e o que não tem volta são seus. O que você não especificou, o
   agente resolve, registra como decisão assumida e lista no relatório e
   no painel, para você confirmar ou substituir.
-- **A sessão começa pelo estado.** O `scripts/status.py`
+- A sessão começa pelo estado. O `scripts/status.py`
   mostra em umas vinte linhas a fase, o que vem a seguir, as pendências e
-  o que espera por você; o Claude Code, o Codex, o Gemini CLI, o Copilot
+  o que espera por você. O Claude Code, o Codex, o Antigravity, o Copilot
   e o Cursor rodam o script sozinhos ao abrir a sessão.
-- **O que costuma ser esquecido vira verificação.** Link quebrado, id que
-  não existe, painel sem registro, mudança sem linha no HISTORY: o
+- O que costuma ser esquecido vira verificação. Link quebrado, id que
+  não existe, item pronto sem evidência, página com prosa ruim: o
   `scripts/check-all.sh` e o CI falham.
-- **A menor mudança, com as proteções mantidas.** O agente escreve a menor mudança
-  que resolve a tarefa inteira, revisa como o desenvolvedor sênior que é
-  chamado de madrugada quando quebra, e audita o repositório inteiro ao
-  fechar cada fase, do jeito do
+- A menor mudança, com as proteções mantidas. O agente escreve a menor
+  mudança que resolve a tarefa inteira. Ele revisa como o desenvolvedor
+  sênior que é chamado de madrugada quando quebra. Ao fechar cada fase,
+  audita o repositório inteiro, do jeito do
   [ponytail](https://github.com/DietrichGebert/ponytail), feito para rodar
   sozinho dentro do processo do kit.
-- **Todo pull request é revisado duas vezes antes do merge**, do jeito
-  do [open-code-review](https://github.com/alibaba/open-code-review): uma
+- Todo pull request é revisado duas vezes antes do merge, do jeito do
+  [open-code-review](https://github.com/alibaba/open-code-review). Uma
   etapa determinística lista cada arquivo da mudança e as regras que valem
-  para ele, e um modelo revisa um por um, sem deixar arquivo de fora. O
+  para ele. Um modelo revisa um por um, sem deixar arquivo de fora. O
   agente revisa a própria mudança antes de abrir o pull request quando
-  ela pede (um hook recusa o `gh pr create` até lá; com a revisão no CI
+  ela pede, e um hook recusa o `gh pr create` até lá. Com a revisão no CI
   ligada, uma mudança pequena que não toca caminho sensível, dependência
-  nem migração vai direto para ela), e um modelo que não escreveu a mudança
-  revisa de novo no pull request. Cada apontamento é crítico, alto, médio
+  nem migração vai direto para ela. Depois, um modelo que não escreveu a
+  mudança revisa de novo no pull request. Cada apontamento é crítico, alto, médio
   ou baixo; um crítico ou alto faz a verificação falhar, e o merge não
   acontece por engano. As duas revisões rodam no seu plano Claude Pro ou
   Max, sem chave de API, e o instalador liga tudo sozinho. Se você também
   tem um plano do ChatGPT, a revisão cruzada, opcional, faz o modelo do
   outro fornecedor revisar antes do pull request, como uma terceira
   opinião.
-- **Segurança tem método próprio, e ele prevalece.** O método do
+- Segurança tem método próprio, e ele prevalece. O método do
   [security-audit](https://github.com/cloudflare/security-audit-skill)
-  revisa a segurança de cada mudança e audita o repositório ao fechar cada
-  fase, e numa fase de auditoria de segurança que o plano coloca antes de
-  cada marco crítico (o primeiro lançamento para usuários reais, dinheiro
-  ou dados pessoais de verdade). Um achado só conta quando uma fronteira
-  de confiança é cruzada com resultado concreto, um agente que não o
+  revisa a segurança de cada mudança. Ele audita o repositório ao fechar
+  cada fase, e numa fase de auditoria que o plano coloca antes de cada
+  marco crítico: o primeiro lançamento para usuários reais, dinheiro ou
+  dados pessoais de verdade. Um achado só conta quando uma fronteira de
+  confiança é cruzada com resultado concreto. Um agente que não o
   encontrou tenta derrubá-lo, e uma suspeita que o código não resolve
   fica "a confirmar", não vira achado. O registro em `docs/security/`
   guarda id, classe e gravidade, nunca como explorar a falha, e o painel
   mostra tudo isso.
-- **Ajuda onde quem não programa costuma travar.** Uma ideia vaga vira
+- Ajuda onde quem não programa costuma travar. Uma ideia vaga vira
   plano em rodadas de perguntas simples sobre o produto, cada uma com a
   resposta que o agente recomenda, então um "sim" basta. Antes de
   construir uma tela ou um conjunto de regras, o agente propõe um
@@ -181,44 +181,45 @@ serve.
   com um teste que o reproduz antes de qualquer teoria. Contas, chaves e
   segredos que só você pode criar passam por um roteiro guiado no seu
   terminal, nunca coladas no chat.
-- **O que o projeto aprende fica guardado e é fácil de achar.** O
+- O que o projeto aprende fica guardado e é fácil de achar. O
   Second Brain (`docs/brain/`) tem uma nota em Markdown por assunto: como
   uma parte funciona, os fatos do domínio, as manias de um serviço, a
   causa de um problema. O agente escreve enquanto aprende, um hook
   lembra, e `scripts/brain.py find PALAVRAS` busca nas notas e em todos
   os registros de uma vez. Decisões, datas e mudanças ficam nos seus
   logs; as notas citam o id em vez de copiar.
-- **O grafo do código economiza leitura.** Com o `uv` na máquina,
+- O grafo do código economiza leitura. Com o `uv` na máquina,
   `scripts/code-graph.sh explain NOME` (ou `path A B`, `query PALAVRAS`)
   pergunta a um grafo do código, montado pelo
   [Graphify](https://github.com/Graphify-Labs/graphify) na hora, quem chama
   o quê, em vez de ler cada arquivo. Cada sessão o refaz e ele nunca vai
   para o repositório; a memória continua sendo o Second Brain.
-- **A revisão cruzada é opcional.** Se você tem um plano do Claude e um
+- A revisão cruzada é opcional. Se você tem um plano do Claude e um
   do ChatGPT, `scripts/review.py cross` faz a CLI do outro fornecedor
   revisar cada mudança antes do pull request, só lendo, como segunda
   opinião que o agente confere como as próprias. Ela roda onde as duas
   CLIs estão logadas, ou seja, no seu computador, não numa thread na
   nuvem. Como preparar o computador:
   [INSTALACAO.md](INSTALACAO.md#preparar-a-revisão-cruzada).
-- **Suas correções viram proteções.** Quando você precisa corrigir o
+- Suas correções viram proteções. Quando você precisa corrigir o
   agente, ele registra a lição, cria o que a evita e propõe levar ao
   modelo quando serve para qualquer projeto.
-- **Os textos passam por uma revisão de estilo.** Antes de entrar num
+- Os textos passam por um check de estilo. Antes de entrar num
   commit ou de chegar a você, todo texto que o agente escreve (páginas,
-  README, HISTORY, descrição de PR, relatório) passa pela skill
-  `humanizer`, que tira os sinais de texto de IA sem mudar o que ele diz.
+  README, HISTORY, descrição de PR, mensagem de commit, relatório) passa
+  pelo `scripts/check-prose.py`. Ele reprova os sinais de texto de IA e as
+  palavras que o glossário proíbe, e mede voz passiva, frases longas e
+  ritmo. A skill `fix-prose` mostra como corrigir cada caso.
 
 ## Harness e grounding
 
 Dois termos do trabalho com agentes ajudam a dizer o que o kit faz.
 
-**Harness** é a estrutura em volta do modelo que governa como ele
-trabalha: o que roda antes e depois de cada passo, o que ele não pode
-fazer e o que confere o resultado. **Grounding** é ligar o que o modelo
-diz e faz a fontes reais, atuais e verificáveis, como arquivos, registros
-e o próprio código, para que ele não responda com o que lembra do
-treinamento.
+Harness é a estrutura em volta do modelo que governa como ele trabalha:
+o que roda antes e depois de cada passo, o que ele não pode fazer e o que
+confere o resultado. Grounding é ligar o que o modelo diz e faz a fontes
+reais, atuais e verificáveis, como arquivos, registros e o próprio
+código. Assim ele não responde com o que lembra do treinamento.
 
 O Project Kit é um harness, e boa parte dele existe para fazer o
 grounding do agente. É um harness leve: não diz ao agente como planejar
@@ -227,12 +228,13 @@ agente perde o fio.
 
 | | O que faz no kit |
 | --- | --- |
-| **Harness** | Hooks mostram o estado quando a sessão abre, com o último resultado das verificações, e recusam um pull request sem revisão de código ou cujas verificações não passaram na mudança como ela está. O `scripts/check-all.sh` e o CI falham quando falta um registro. A revisão de todo pull request falha com um achado crítico ou alto. Cada skill tem passos fixos para o seu momento |
+| **Harness** | Hooks mostram o estado quando a sessão abre, com o último resultado das verificações, e recusam um pull request sem revisão de código ou cujas verificações não passaram na mudança como ela está. O `scripts/check-all.sh` e o CI falham quando um item pronto não mostra evidência ou uma página cita um id que não existe. A revisão de todo pull request falha com um achado crítico ou alto. Cada skill tem passos fixos para o seu momento |
 | **Grounding** | O `scripts/status.py` dá o estado antes do primeiro passo. O `scripts/brain.py find` traz o que o projeto já sabe, antes de uma tarefa e antes de qualquer pergunta ao maker. Os objetivos, as decisões e o escopo em `docs/` vêm antes de uma escolha. O grafo do código responde quem chama o quê a partir do código como ele está hoje. Um bug é reproduzido por um teste antes de qualquer teoria, um achado de segurança só conta com resultado concreto, e o comportamento é comparado com a sua referência antes de ser dado como pronto |
 
 Um precisa do outro. O harness faz o grounding acontecer: um hook mostra
-o estado, outro lembra o agente de anotar o que aprendeu, e uma
-verificação falha quando uma mudança vem sem registro. O grounding dá ao
+o estado, e uma verificação falha quando um item é dado como pronto sem
+nada que mostre que funciona. Os registros que podem ser derivados são
+derivados: o histórico e o painel são lidos do git. O grounding dá ao
 harness algo real para conferir: a revisão compara a mudança com as
 regras escritas para cada arquivo, e as verificações comparam os
 registros entre si.
@@ -250,9 +252,9 @@ valendo a cada pull request.
   (`scripts/brain.py find`); **as skills se aplicam sozinhas**.
 - **Anotar o que foi aprendido** na nota do assunto no Second Brain,
   citando os registros em vez de copiá-los.
-- **Quem decide**: o maker, o objetivo e o escopo; o agente, com registro,
+- Quem decide: o maker, o objetivo e o escopo; o agente, com registro,
   o que ficou em aberto; o agente, o como.
-- **Priorizar antes de executar**, e dizer a ordem.
+- **Priorizar antes de executar**, e dizer a ordem (perfil guided).
 - **Consultar antes de conflitar** com uma decisão do maker; nunca escolher
   um lado em silêncio.
 - **Especificar antes de construir**, na medida do trabalho: critérios de
@@ -267,63 +269,66 @@ valendo a cada pull request.
 - **Padrões de engenharia** (`docs/engineering.md`): lógica separada de entrada e saída, falhas tratadas, nenhum
   segredo no repositório, um motivo para cada dependência.
 - **Validar contra uma referência** e registrar o resultado.
-- **Nada some em silêncio**: o que fica sem fazer ou muda de fase vai para
+- Nada some em silêncio: o que fica sem fazer ou muda de fase vai para
   o registro de pendências (`docs/backlog/deferred.tsv`), e o relatório diz
   qual item e para qual fase foi.
 - **Uma fase só fecha com as pendências zeradas** (`scripts/check-backlog.py --phase`)
   e com a auditoria de segurança registrada (`scripts/security.py check --phase`).
-- **Pronto quer dizer que funciona, com prova**: todo item pronto do
+- Pronto quer dizer que funciona, com prova: todo item pronto do
   inventário aponta um teste que cita o id dele, ou um documento de
   paridade ou uma captura, e todo critério da especificação é citado por
   um teste (`scripts/check-evidence.py`). Os itens prontos antes da
   verificação entram uma vez numa lista de legado.
-- **Em segurança, `docs/security` prevalece**: um achado precisa de uma
+- Em segurança, `docs/security` prevalece: um achado precisa de uma
   fronteira de confiança cruzada e de um resultado concreto; crítico e
   alto são corrigidos antes do merge.
-- **Ao fim de cada conjunto de atividades**, atualizar o inventário, o
-  painel (`scripts/dashboard.py --record`), o log do projeto (o quê, por
-  quê, desdobramentos, consequências) e o `HISTORY.md` (uma linha por
-  mudança, no estilo do HISTORY do Textpattern).
+- **Ao fim de cada conjunto de atividades**, atualizar o inventário e as
+  decisões. O título e a descrição do pull request viram o `HISTORY.md`
+  (uma linha por mudança, no estilo do HISTORY do Textpattern) e a linha
+  do tempo do log do projeto (`scripts/records.py`). O painel lê o seu
+  histórico do git.
 - **As decisões são do maker**, registradas com id, nunca apagadas.
-- **Testes**: os da mudança durante o trabalho, todos uma vez no fim; um
+- Testes: os da mudança durante o trabalho, todos uma vez no fim; um
   bom teste para a lógica arriscada, não cobertura; um bug se corrige
   com um teste que falha primeiro; nunca afrouxados para passar.
-- **Trabalhar enxuto, na tarefa**: ler só o que a tarefa toca; tokens e a
+- **Trabalhar enxuto, na tarefa** (perfil guided): ler só o que a tarefa toca; tokens e a
   atenção do maker fazem parte do custo. Um `TODO` encontrado no caminho é
   informação, não tarefa.
-- **Nenhuma nota velha**: todo `TODO`, `FIXME`, `XXX` ou `HACK` cita uma
+- Nenhuma nota velha: todo `TODO`, `FIXME`, `XXX` ou `HACK` cita uma
   pendência aberta, `TODO(B-012)`, e sai quando ela fecha; um atalho
   deliberado diz `shortcut: <limite>, <quando rever>`
   (`scripts/check-backlog.py` confere os dois).
-- **Uma lição vira proteção**: uma verificação antes de uma regra, uma
+- Uma lição vira proteção: uma verificação antes de uma regra, uma
   regra mais precisa antes de uma nova.
-- **Comentários e escrita**: código que uma pessoa e um agente entendem
-  lendo um arquivo só: um cabeçalho curto por arquivo, um contrato curto
-  por item público e, dentro do corpo, só o porquê que o código não
-  mostra; palavras simples, resultado primeiro; todo texto que o agente
-  escreve passa pela `humanizer` antes do commit ou do envio.
+- Comentários e escrita: código que uma pessoa e um agente entendem
+  lendo um arquivo só. Há um cabeçalho curto por arquivo, um contrato
+  curto por item público e, dentro do corpo, só o porquê que o código não
+  mostra. Palavras simples, resultado primeiro. Todo texto que o agente
+  escreve passa pelo `check-prose.py` antes do commit ou do envio.
 
 ## As skills
 
 O agente aplica cada uma no seu momento, sem perguntar antes; você não
 precisa chamá-las. A única exceção é a `build-prototype`, que pergunta.
-Cada uma chega ao agente por três caminhos: a tabela
-da regra 2 do `AGENTS.md`, que todo agente lê; a descrição de cada skill,
-pela qual Claude Code, Codex, Gemini CLI, Copilot, Cursor e Pi a
-escolhem; e o relatório de estado no início da sessão, que diz a skill
-que o estado pede (iniciar o projeto, fechar uma fase, dar guarda a uma
-lição). Uma skill chama a seguinte: `plan-task-set` diz as skills que a
+Cada uma chega ao agente por três caminhos:
+
+| Caminho | Como |
+| --- | --- |
+| A tabela do `docs/guided.md` | O perfil guided segue |
+| A descrição de cada skill | Claude Code, Codex, Antigravity, Copilot, Cursor e Pi escolhem a skill por ela |
+| O relatório de estado no início da sessão | Diz a skill que o estado pede: iniciar o projeto, fechar uma fase, dar guarda a uma lição |
+Uma skill chama a seguinte: `plan-task-set` diz as skills que a
 tarefa pede, `close-task-set` as revisões e os registros, `close-phase`
 as auditorias.
 
 Rodar uma skill gasta tokens do seu plano. A maioria é umas centenas de
-linhas de leitura; as pesadas são as auditorias ao fechar uma fase, as
+linhas de leitura. As pesadas são as auditorias ao fechar uma fase, as
 duas revisões antes de cada pull request e o protótipo, que escreve
 código que vai para o lixo. No plano Pro, fechar uma fase ou fazer um
 protótipo pode gastar uma parte visível do limite de cinco horas. Por
-isso o protótipo espera o seu sim: o agente dá a estimativa de tempo do
-agente e de tokens (das sessões do painel, quando há) ao lado da
-estimativa de construir o item de verdade, e recomenda um dos dois. Uma
+isso o protótipo espera o seu sim. O agente dá a estimativa de tempo e
+de tokens, tirada das sessões do painel quando há. Ao lado vem a
+estimativa de construir o item de verdade, e ele recomenda um dos dois. Uma
 linha de `user-level/owner-defaults.md` muda isso para "construa sem
 perguntar" ou "nenhum".
 
@@ -332,11 +337,9 @@ perguntar" ou "nenhum".
 | `start-project` | Repositório recém-criado a partir do modelo, ou briefing de projeto novo: marcadores, objetivos, decisões, inventário, roteiro, verificação, e as regras, skills e verificações ajustadas à tecnologia |
 | `plan-task-set` | Antes de qualquer trabalho: achar no plano, ver as decisões, achar o que não foi dito, priorizar |
 | `specify-work` | Item cujo comportamento nenhuma referência define: critérios de aceitação, lacunas, suposições |
-| `record-decision` | O maker decidiu, uma tarefa conflita com uma decisão, ou o agente resolveu o que ficou em aberto |
-| `defer-work` | Algo ficou sem fazer ou mudou de fase |
 | `validate-against-reference` | Antes de dar um comportamento por pronto |
 | `ponytail-debt` | Um atalho deliberado no código: o comentário `shortcut:` com seu gatilho, e a lista deles |
-| `interview-owner` | Um pedido ou objetivo vago (a partir do `start-project` e do `specify-work`), ou quando você pede para ser questionado: rodadas de perguntas numeradas sobre o produto, cada uma com a resposta recomendada |
+| `interview-maker` | Um pedido ou objetivo vago (a partir do `start-project` e do `specify-work`), ou quando você pede para ser questionado: rodadas de perguntas numeradas sobre o produto, cada uma com a resposta recomendada |
 | `build-prototype` | Proposta, com a estimativa de tempo e tokens, ao fim do `start-project` ou no `specify-work` quando há telas ou regras que você ainda não viu: um protótipo descartável num branch próprio, com o veredito registrado como decisão |
 | `diagnose-bug` | Algo quebrou, um teste falha sem motivo claro, ou uma correção não segurou: um teste que reproduz o bug, hipóteses em ordem, a correção com um teste que falhou antes, a causa registrada |
 | `write-setup-wizard` | Um passo que só você pode dar (uma conta, uma chave, um segredo, um painel): um roteiro que te guia e grava cada valor no lugar certo |
@@ -346,11 +349,14 @@ perguntar" ou "nenhum".
 | `security-audit` | Ao fechar uma fase (rápida, no que mudou), numa fase `Security audit` que o plano coloca antes de cada marco crítico, ao adotar o kit (padrão, o repositório inteiro), ou quando pedem uma auditoria de segurança; achados registrados em `docs/security/` |
 | `close-task-set` | Fim de um PR, fase ou conversa: revisão, registros, verificações e relatório |
 | `close-phase` | Fim de fase: pendências zeradas, verificações, previsão, decisões assumidas, lições |
-| `report-to-owner` | Qualquer relatório ou descrição de PR |
-| `humanizer` | Antes de um texto que o agente escreveu entrar num commit ou ser enviado (uma página, o README, uma linha do HISTORY, uma mensagem de commit, um PR, um relatório): a última revisão, que tira os sinais de texto de IA sem mudar o que ele diz |
-| `capture-lesson` | O maker corrigiu o agente, ou um erro se repetiu: a lição e a proteção |
+| `report-to-maker` | Qualquer relatório ou descrição de PR |
+| `fix-prose` | Antes de um texto que o agente escreveu entrar num commit ou ser enviado, e quando o `check-prose.py` reprova ou avisa: exemplos de como reescrever cada problema, sem mudar o que o texto diz |
 | `update-brain` | O agente aprendeu algo que a próxima sessão vai precisar: a nota do assunto no Second Brain |
 | `update-from-template` | O modelo mudou, ou uma lição merece ir para ele |
+
+Uma decisão, um trabalho deixado para depois e uma lição são gravados por
+um comando, não por uma skill: `scripts/kit.py decide`, `defer` e `lesson`
+pegam o próximo id, conferem a linha e dizem o que vem em seguida.
 
 Skills de fora não vêm no pacote. O `docs/kit.md` do modelo diz quando
 vale a pena adicionar uma (por exemplo a `webapp-testing`, do
@@ -396,20 +402,20 @@ O `init-project.sh`, que o instalador roda, prepara cada agente
 
 | Agente | O que ele lê | O que o script faz |
 | --- | --- | --- |
-| Claude Code | `CLAUDE.md` (que importa o `AGENTS.md`), `.claude/skills/` e `.claude/settings.json` (os hooks que mostram o estado no início da sessão, passam as regras a cada subagente, lembram do Second Brain, pedem os registros de uma mudança que não tem nenhum, e registram a sessão para o painel quando o agente para, recusam um pull request sem revisão de código, e os scripts de verificação liberados) | Mantém |
+| Claude Code | `CLAUDE.md` (que importa o `AGENTS.md`), `.claude/skills/` e `.claude/settings.json` (os hooks que mostram o estado no início da sessão e registram a sessão para o painel quando o agente para, recusam um pull request sem revisão de código, e os scripts de verificação liberados) | Mantém |
 | Codex CLI (e o Codex no ChatGPT) | `AGENTS.md`; skills em `.agents/skills/`; hooks em `.codex/hooks.json` | Liga `.agents/skills` a `.claude/skills`; escreve os hooks que mostram o estado no início da sessão, registram cada sessão para o painel e recusam um pull request sem revisão de código (confie neles uma vez em `/hooks`) |
 | Pi | `AGENTS.md`; skills em `.pi/skills/`; extensões em `.pi/extensions/` | Liga `.pi/skills` a `.claude/skills`; escreve a extensão que mostra o estado no início da sessão e recusa um pull request sem revisão de código (o Pi carrega as skills e a extensão depois que você confia no projeto) |
 | OpenCode | `AGENTS.md`, skills em `.claude/skills/`, plugins em `.opencode/plugins/` | Escreve o plugin que dá o estado em cada sessão e recusa um pull request sem revisão de código |
-| Gemini CLI | `GEMINI.md` por padrão; skills em `.agents/skills/` | Liga `.agents/skills`; cria `.gemini/settings.json` para ele ler o `AGENTS.md`, com os hooks que mostram o estado no início da sessão e recusam um pull request sem revisão de código. O Gemini pede sua confirmação antes de carregar uma skill |
+| Antigravity (app e CLI `agy`; o Gemini CLI não atende mais os planos Google AI) | `AGENTS.md`; skills em `.agents/skills/`; hooks em `.agents/hooks.json` | Liga `.agents/skills`; cria os hooks que mostram o estado no início da sessão e recusam um pull request sem revisão de código. `--tools gemini` dá esses arquivos |
 | GitHub Copilot | `.github/copilot-instructions.md`, `AGENTS.md`, skills em `.claude/skills/` e `.github/hooks/` | Cria um apontador e os hooks que mostram o estado no início da sessão e recusam um pull request sem revisão de código |
 | Cursor | `AGENTS.md`, `.cursor/rules/`, skills em `.agents/skills/` e `.cursor/hooks.json` | Liga `.agents/skills`; cria uma regra apontando para o `AGENTS.md` e os hooks que mostram o estado no início da sessão e recusam um pull request sem revisão de código |
-| Outros (Aider, Zed, Amp, Jules...) | Em geral `AGENTS.md`; se não, aponte para ele (Aider: `--read AGENTS.md`) | Nada; o hook `pre-push` do git avisa de uma mudança sem revisão de código |
+| Outros (Aider, Zed, Amp, Jules...) | Em geral `AGENTS.md`; se não, aponte para ele (Aider: `--read AGENTS.md`) | Nada; o hook `pre-push` do git avisa de uma mudança sem revisão de código e, sem remoto no GitHub, roda as checagens e recusa o push enquanto falham |
 
 No Windows, rode no WSL ([INSTALACAO.md](INSTALACAO.md#windows)). O
 Claude Code pergunta uma vez se você confia na pasta; aceite, senão os
 scripts liberados do projeto continuam pedindo permissão. Um agente sem
 hook de início de sessão roda `python3 scripts/status.py` primeiro, como
-diz a regra 1 do `AGENTS.md`.
+diz a regra 4 do `AGENTS.md`.
 
 Na nuvem (uma sessão do Claude Code na nuvem ou uma thread de um Projeto
 do Claude), o instalador coloca o kit num branch do repositório clonado
@@ -466,7 +472,7 @@ que uma pessoa sozinha costuma esquecer.
 
 O que você vai olhar, além dos relatórios:
 
-- **O painel**: `python3 scripts/dashboard.py --out painel.html` e abra o
+- O painel: `python3 scripts/dashboard.py --out painel.html` e abra o
   arquivo. Ele tem três visões. **Hoje** diz em uma frase como o projeto
   está, mostra o prazo, o escopo, o custo e a confiança, o que o agente
   faz agora, o que espera por você (cada ponto com a frase pronta para
@@ -486,26 +492,26 @@ O que você vai olhar, além dos relatórios:
   `.github/workflows/dashboard.yml`
   publica no GitHub Pages; `--artifact` gera um fragmento para uma página
   hospedada, como um Artifact do claude.ai.
-- **O estado em poucas linhas**: `python3 scripts/status.py`, o mesmo
+- O estado em poucas linhas: `python3 scripts/status.py`, o mesmo
   resumo que o agente lê ao começar uma sessão.
-- **Todas as verificações**: `scripts/check-all.sh`, as mesmas do CI. Falha
-  com teste quebrado, link quebrado, id que não existe, painel sem
-  registro, mudança sem linha no HISTORY ou sem entrada no log do projeto,
-  e arquivo sem licença.
-- **A revisão automática**: um comentário em cada pull request,
+- Todas as verificações: `scripts/check-all.sh`, as mesmas do CI. Falha
+  com teste quebrado, link quebrado, id que não existe, item pronto sem
+  evidência, prosa que não passa na checagem de escrita e arquivo sem
+  licença.
+- A revisão automática: um comentário em cada pull request,
   atualizado a cada push: aprovada, aprovada com pontos para ler, ou
   bloqueada, com a cobertura, a severidade, o arquivo, as linhas e a
   sugestão de cada apontamento, e as mudanças de comportamento.
   Roda no seu plano Claude Pro ou Max. O instalador liga a revisão; num
   projeto feito de outro jeito, rode `scripts/setup-github.sh`, que salva
   o token do `claude setup-token` como o segredo `CLAUDE_CODE_OAUTH_TOKEN`
-  e torna obrigatória a verificação `Review` na `main`, com "Require
-  review from Code Owners", para que um pull request não consiga desligar
+  e torna obrigatória a verificação `Review` na `main`, com
+  `Require review from Code Owners`, para que um pull request não consiga desligar
   a revisão para si mesmo (`docs/kit.md` do modelo, "The automatic
   review"). Sem o segredo, a revisão é pulada com um aviso.
-- **Os registros**: `docs/decisions.md`, `docs/backlog/deferred.tsv`,
+- Os registros: `docs/decisions.md`, `docs/backlog/deferred.tsv`,
   `docs/project-log.md`, `docs/lessons.md` e `HISTORY.md`.
-- **O que o projeto sabe**: `python3 scripts/brain.py find PALAVRAS`, ou
+- O que o projeto sabe: `python3 scripts/brain.py find PALAVRAS`, ou
   o índice de notas em `docs/brain/README.md`. As notas são Markdown
   puro, então também abrem como cofre no Obsidian ou em qualquer editor.
 
@@ -573,19 +579,20 @@ da Cloudflare, Inc., sob a licença MIT; o texto original fica como está,
 com a licença, na pasta da skill. O painel o cita no rodapé.
 
 A entrevista com o maker, o protótipo, o diagnóstico de bugs e o roteiro
-de configuração (`interview-owner`, `build-prototype`, `diagnose-bug`,
+de configuração (`interview-maker`, `build-prototype`, `diagnose-bug`,
 `write-setup-wizard`) adaptam as skills `grilling`, `prototype`,
 `diagnosing-bugs` e `wizard` do
 [mattpocock/skills](https://github.com/mattpocock/skills), de Matt Pocock,
 sob a licença MIT. O painel o cita no rodapé.
 
-A última revisão de todo texto que o agente escreve (`humanizer`) é o
-[humanizer](https://github.com/blader/humanizer), de Siqi Chen (blader),
-sob a licença MIT, feito a partir do guia
+O check de escrita (`check-prose.py` e `fix-prose`) é do próprio kit. As
+listas dele vêm do guia
 [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
-da Wikipédia. O texto original fica como está, com a licença, na pasta da
-skill, e as páginas do próprio kit passaram por ela na versão 1.13.0. O
-painel o cita no rodapé, ao lado do criador do kit.
+da Wikipédia, de *The Elements of Style* de William Strunk (1918, domínio
+público) e dos princípios do ASD-STE100. Da versão 1.13.0 à
+2.0.0-alpha.1, esse papel foi do
+[humanizer](https://github.com/blader/humanizer), de Siqi Chen (blader),
+sob a licença MIT.
 
 As regras contra `TODO`s esquecidos e trabalho fora da tarefa vêm do
 artigo ["Agent distraction"](https://developers.googleblog.com/agent-distraction/),

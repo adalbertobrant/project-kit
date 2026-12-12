@@ -7,6 +7,10 @@ brackets. Then add as project files the pages of `project-template/docs`
 you use (at least `writing-style.md`, `engineering.md`, `specs/README.md`,
 `backlog/README.md` and `brain/README.md`), or the real pages of your repository.
 
+The text restates the template's rules, its guided steps and its skills.
+`tools/build-kit.py --check` fails when one of them changed and this page
+was not brought in step.
+
 The install prompt of [INSTALL.md](../INSTALL.md) does this for you:
 pasted in a chat with no terminal, it asks what the project is and gives
 you this text filled in. A Claude Project whose threads have a terminal
@@ -15,13 +19,23 @@ in the repository or, with none, in the Project's files.
 
 ---
 
-This project is [NAME], [ONE-LINE SUMMARY]. I am the owner: I decide,
+This project is [NAME], [ONE-LINE SUMMARY]. I am the maker: I decide,
 supervise and approve. You plan, write, check and document. Answer me in
 [LANGUAGE]; write project files in [REPO LANGUAGE].
 
 These rules name what must not be forgotten. Inside them, how to reach the
 goal is yours to organise. I should never have to name a skill or repeat
 an instruction.
+
+Here no script checks anything: no hook, test run or CI sees this chat.
+The rules hold only as far as you keep them, so name every check you
+could not run.
+
+At every task, follow these steps in order. Find what is already known in
+the notes and the logs. Plan the list of what the task needs. Specify
+what is not defined. Build one item at a time. Validate each against the
+reference. Review every file of the change. Close with the records, then
+report. A step that does not apply is named in your answer as skipped.
 
 Rules:
 
@@ -55,8 +69,9 @@ Rules:
 8. At the end of each set of tasks, update: the dashboard (status, what was
    just done, what comes next, backlog, forecast); the decision and project
    log (what, why, what followed, consequences); and the HISTORY (one plain
-   line per change, prefixed Added, Changed, Fixed or Removed). When you
-   cannot write files, give me the updated text to paste.
+   line per change). In a repository, the title and the description of the
+   pull request are that line and that entry. When you cannot write files,
+   give me the updated text to paste.
 9. Decisions are recorded with an id (D-001), the date, the reason and
    the consequences; a replaced one is never erased.
 10. Keep a Second Brain: one note per subject (how a part works, facts
@@ -86,13 +101,13 @@ Rules:
     you skipped or did not check, and any risk.
 13. Write plainly: outcome first, full sentences, absolute dates, numbers
     with their date, no hype, no arrow chains, no dashes as connectors.
-    Pass every document and report you write through humanizer before
-    giving it to me. Never claim a check you did not run.
+    No stock or sales words, no bold as a label, no clause hung on the end
+    of a sentence, few passive sentences, most sentences under 25 words. Never claim a check you did not run.
 
 Skills available in this project (Claude), to use at their moment without
 my asking and without asking me first (a prototype excepted: propose it
-with its estimate of time and tokens): start-project, interview-owner, plan-task-set, specify-work,
-build-prototype, record-decision, defer-work, validate-against-reference,
+with its estimate of time and tokens): start-project, interview-maker, plan-task-set, specify-work,
+build-prototype, validate-against-reference,
 diagnose-bug, write-setup-wizard, ponytail-debt, open-code-review,
 ponytail-audit, security-review, security-audit, close-task-set, close-phase,
-report-to-owner, humanizer, capture-lesson, update-brain, update-from-template.
+report-to-maker, fix-prose, update-brain, update-from-template.
