@@ -19,7 +19,10 @@ follows the link. This script fails on:
      that is not one of the three, a "Replaced by" that names no decision;
   4. a placeholder of the template (a name in capitals between two pairs
      of braces) left after the project was initialised;
-  5. a conflict that an update of the kit marked (scripts/update-kit.py)
+  5. a `path` of REUSE.toml that no file of the repository matches, such as
+     the folder of a skill since renamed: the files it meant then fall under
+     the default licence, and `reuse lint` cannot tell.
+  6. a conflict that an update of the kit marked (scripts/update-kit.py)
      and nobody resolved.
 
 The records checked for ids are the pages an agent writes as it works:
@@ -33,6 +36,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKIP_DIRS = {'.git', 'graphify-out', 'node_modules', 'target', 'dist', 'build', '_site', 'vendor', '.venv', 'venv',
@@ -207,6 +211,31 @@ def check_placeholders(problems):
                                 f'{PLACEHOLDER.search(line).group(0)}')
 
 
+def reuse_glob(pattern):
+    """A path of REUSE.toml as a regular expression: * within one name, ** across folders, \\* a star."""
+    parts = re.split(r'(\\\\|\\\*|\*\*|\*)', pattern)
+    glob = {'**': '.*', '*': '[^/]*', '\\*': re.escape('*'), '\\\\': re.escape('\\')}
+    return re.compile(''.join(glob.get(p) or re.escape(p) for p in parts) + r'\Z')
+
+
+def check_reuse(problems):
+    """Every path of REUSE.toml matches a file of the repository."""
+    path = ROOT / 'REUSE.toml'
+    try:
+        data = tomllib.loads(path.read_text(encoding='utf-8'))
+        out = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-co', '--exclude-standard', '-z'],
+                             capture_output=True, text=True, timeout=60, check=True).stdout
+    except (OSError, tomllib.TOMLDecodeError, subprocess.SubprocessError):
+        return                                  # no REUSE.toml, or no git: `reuse lint` says the rest
+    names = [n for n in out.split('\0') if n]
+    for table in data.get('annotations', []):
+        paths = table.get('path', [])
+        for pattern in [paths] if isinstance(paths, str) else paths:
+            rx = reuse_glob(pattern)
+            if not any(rx.match(n) for n in names):
+                problems.append(f'REUSE.toml: the path {pattern} matches no file; rename or remove its annotation')
+
+
 def check_conflicts(problems):
     """A conflict marked by an update of the kit is resolved before the change is merged."""
     for page in files({'', '.md', '.tsv', '.toml', '.py', '.sh', '.yml', '.yaml', '.json', '.js', '.cjs', '.txt'}):
@@ -224,12 +253,13 @@ def main(argv):
     check_decisions(problems)
     check_ids(problems)
     check_placeholders(problems)
+    check_reuse(problems)
     check_conflicts(problems)
     for p in problems:
         print(p, file=sys.stderr)
     if problems:
         sys.exit(1)
-    print('The pages agree: links, ids and the decision log')
+    print('The pages agree: links, ids, the decision log and the paths of REUSE.toml')
 
 
 if __name__ == '__main__':
