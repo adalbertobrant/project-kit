@@ -316,9 +316,10 @@ def timeline_at(text):
 
 def markers(project, after):
     """The records markers of 2.0 in HISTORY.md and the project log, after the last commit. Returns the
-    pages where no place for them was found, which then get them at their end."""
+    pages where no place for them was found, which then get them at their end, and those whose entries
+    written by hand run oldest first."""
     begin = f'<!-- records: begin{", after " + after if after else ""} -->\n<!-- records: end -->\n\n'
-    lost = []
+    lost, oldest_first = [], []
     for rel in ('HISTORY.md', 'docs/project-log.md'):
         path = project / rel
         if not path.is_file():
@@ -338,13 +339,16 @@ def markers(project, after):
                 text = text[:m.start()] + text[UNRELEASED.match(text, m.start()).end():]
         else:
             at = timeline_at(text)
+            dates = DATED.findall(text)
+            if len(dates) > 1 and dates[0] < dates[-1]:
+                oldest_first.append(rel)
         if at is None:
             lost.append(rel)
             at = len(text)
         head = text[:at]
         gap = '' if not head or head.endswith('\n\n') else '\n' if head.endswith('\n') else '\n\n'
         path.write_text(head + gap + begin + text[at:], encoding='utf-8')
-    return lost
+    return lost, oldest_first
 
 
 def history_intro(project, old, new):
@@ -381,6 +385,10 @@ def check(project):
                  if (project / rel).is_file() and '<!-- records: begin' not in (project / rel).read_text(encoding='utf-8')]
     if not (project / 'docs' / 'inventory' / 'legacy.txt').is_file():
         problems.append('docs/inventory/legacy.txt is missing (run python3 scripts/check-evidence.py once)')
+    marked = subprocess.run(['git', 'grep', '--untracked', '-l', '-E', '^(<<<<<<< project|>>>>>>> new kit)$'],
+                            cwd=project, capture_output=True, text=True).stdout.split()
+    problems += [f'{rel} holds a conflict of the update: keep what is right of both sides and remove the markers'
+                 for rel in marked]
     if problems:
         say('The project is not yet one of the kit ' + str(kit_version(TEMPLATE)) + ':\n  ' + '\n  '.join(problems))
         return 1
@@ -519,10 +527,14 @@ def main(argv):
         say('Kept, since they hold days of the dashboard that git may not rebuild; the dashboard of this kit '
             'reads its history from git, so delete them (git rm) when the maker decides:\n  ' + '\n  '.join(records_kept))
     head = git('rev-parse', '--short', 'HEAD', cwd=project).stdout.strip() if in_git else ''
-    lost = markers(project, head)
+    lost, oldest_first = markers(project, head)
     if lost:
         say('No timeline with dated entries found, so the records markers went to the end of: '
             + ', '.join(lost) + '; move them where the records should be written.')
+    if oldest_first:
+        say('The entries written by hand in ' + ', '.join(oldest_first) + ' run oldest first, and '
+            'scripts/records.py writes newest first after them; put the old ones newest first too if the page '
+            'should read in one order (the maker decides).')
     plain = unbold(project, prescribed, uk.is_kit)
     if plain:
         say('Labels in bold that the template 1.x prescribed, now plain, as the prose check of this kit asks:\n  '
